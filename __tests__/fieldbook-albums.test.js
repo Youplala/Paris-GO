@@ -140,7 +140,10 @@ it('relie les contributions aux photos : compteurs filtrants, statuts sur les ba
   await act(async () => {});
   expect(texts()).not.toContain('Suivi des contributions');
   // Le Carnet s'ouvre toujours sur les balades ; leurs couvertures portent le statut groupé.
-  expect(texts()).toEqual(expect.arrayContaining(['1 à vérifier', '2 publiées', '10 en attente']));
+  // Une seule barre, une colonne par statut, dans l'ordre : ce qui demande une action d'abord.
+  const strip = renderer.root.findAll(node => typeof node.props.onPress === 'function'
+    && (node.props.accessibilityHint ?? '').startsWith('Affiche')).map(labelOf);
+  expect(strip).toEqual(['1 à vérifier', '2 publiées', '10 en attente']);
   const covers = renderer.root.findAll(node => typeof node.props.onPress === 'function' && /^(Balade du|Autour du)/.test(labelOf(node)));
   expect(covers.map(labelOf)).toEqual(expect.arrayContaining([
     expect.stringContaining('10 en attente'),
@@ -150,11 +153,12 @@ it('relie les contributions aux photos : compteurs filtrants, statuts sur les ba
 
   // Un compteur bascule sur la grille filtrée : dix photos, dix pastilles, une explication.
   const pending = pressable(node => (node.props.accessibilityHint ?? '').startsWith('Affiche')
-    && node.findAllByType(Text).some(text => text.props.children === '10 en attente'));
+    && labelOf(node) === '10 en attente');
   await act(async () => pending.props.onPress());
   const tiles = () => renderer.root.findAll(node => typeof node.props.onPress === 'function'
     && node.props.accessibilityHint === 'Ouvre les actions de cette photo');
   expect(tiles()).toHaveLength(10);
+  expect(texts()).toContain('Photos · 10/14');
   expect(tiles().every(tile => labelOf(tile).endsWith('En attente de publication'))).toBe(true);
   expect(texts().some(text => text.includes('La modération peut prendre plusieurs jours'))).toBe(true);
 

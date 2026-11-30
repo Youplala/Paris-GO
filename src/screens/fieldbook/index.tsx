@@ -20,6 +20,7 @@ import {
 import { Illustrations } from '@/constants/illustrations';
 import { useActionMenu, type MenuAction } from '@/components/action-menu';
 import { BadgeShelf } from '@/components/badge-shelf';
+import { ContributionStatusStrip } from '@/components/contribution-status-strip';
 import { NextWalkPrompt } from '@/components/next-walk-prompt';
 import { PrimaryButton } from '@/components/primary-button';
 import { PublicationStatusPill } from '@/components/publication-status-pill';
@@ -274,27 +275,14 @@ export function FieldbookScreen() {
           <Text style={styles.summary}>{summary}</Text>
 
           {contributions.length ? (
-            <View style={styles.statusRow} accessibilityRole="tablist">
-              {contributions.map(({ status, label }) => {
-                const active = statusFilter === status;
-                return (
-                  <Pressable
-                    key={status}
-                    accessibilityRole="button"
-                    accessibilityState={{ selected: active }}
-                    accessibilityHint={active ? 'Affiche à nouveau toutes les photos' : 'Affiche seulement ces photos'}
-                    hitSlop={6}
-                    onPress={() => {
-                      void Haptics.selectionAsync();
-                      setStatusFilter(active ? undefined : status);
-                      setView('photos');
-                    }}
-                    style={({ pressed }) => [styles.statusChip, active && styles.statusChipActive, pressed && styles.tilePressed]}>
-                    <PublicationStatusPill status={status} label={label} size="regular" />
-                  </Pressable>
-                );
-              })}
-            </View>
+            <ContributionStatusStrip
+              items={contributions}
+              active={activeFilter}
+              onSelect={(status) => {
+                setStatusFilter(status);
+                setView('photos');
+              }}
+            />
           ) : null}
 
           {state.count > 0 ? (
@@ -307,7 +295,7 @@ export function FieldbookScreen() {
                 }}
                 options={[
                   { value: 'albums', label: `Balades · ${albums.length}` },
-                  { value: 'photos', label: `Photos · ${state.count}` },
+                  { value: 'photos', label: activeFilter ? `Photos · ${gridCaptures.length}/${state.count}` : `Photos · ${state.count}` },
                 ]}
               />
             </View>
@@ -395,9 +383,6 @@ const styles = StyleSheet.create({
   emptyAction: { marginTop: Spacing.four, alignSelf: 'stretch' },
   list: { paddingHorizontal: Spacing.three, paddingTop: Spacing.one, paddingBottom: Spacing.six, gap: Spacing.three },
   summary: { ...Typography.body, color: Palette.inkSoft, fontFamily: Fonts.sans, fontWeight: '600' },
-  statusRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two, marginTop: -Spacing.one },
-  statusChip: { borderRadius: Radius.pill, borderWidth: 2, borderColor: 'transparent' },
-  statusChipActive: { borderColor: Palette.ink },
   filterHint: { ...Typography.caption, width: '100%', color: Palette.inkSoft, fontFamily: Fonts.sans },
   tileStatus: { position: 'absolute', top: Spacing.two, left: Spacing.two, maxWidth: '86%' },
   segment: {},

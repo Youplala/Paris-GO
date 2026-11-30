@@ -33,14 +33,19 @@ export const PUBLICATION_SHORT_LABELS: Record<CapturePublicationStatus, string> 
 /** Ordre de priorité : ce qui demande une action d'abord, les bonnes nouvelles ensuite. */
 export const PUBLICATION_STATUS_ORDER: readonly CapturePublicationStatus[] = ['uncertain', 'published', 'received', 'draft'];
 
+/** Le mot qui suit le nombre : « publiées », « en attente », « à vérifier ». */
+export function publicationCountWord(status: CapturePublicationStatus, count: number) {
+  switch (status) {
+    case 'published': return count > 1 ? 'publiées' : 'publiée';
+    case 'received': return 'en attente';
+    case 'uncertain': return 'à vérifier';
+    default: return 'à contribuer';
+  }
+}
+
 /** « 1 publiée », « 10 en attente », « 2 à vérifier », « 3 à contribuer ». */
 export function publicationCountLabel(status: CapturePublicationStatus, count: number) {
-  switch (status) {
-    case 'published': return `${count} ${count > 1 ? 'publiées' : 'publiée'}`;
-    case 'received': return `${count} en attente`;
-    case 'uncertain': return `${count} à vérifier`;
-    default: return `${count} à contribuer`;
-  }
+  return `${count} ${publicationCountWord(status, count)}`;
 }
 
 /** Compte les statuts des vraies photos ; les aperçus de démo n'ont pas de statut. */
