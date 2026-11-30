@@ -5,8 +5,8 @@ const expoConfig = require("eslint-config-expo/flat");
 module.exports = defineConfig([
   expoConfig,
   {
-    // Projets autonomes et sorties générées : le contrôle racine porte sur le candidat mobile.
-    ignores: ["store-screenshots/**", ".expo/**", "dist/**", "web-build/**", "ios/**", "android/**"],
+    // Projets autonomes, sorties générées et bundle tiers de MapLibre.
+    ignores: ["store-screenshots/**", ".expo/**", "dist/**", "web-build/**", "ios/**", "android/**", "site/play/vendor/maplibre-gl.js"],
   },
   {
     files: ["scripts/**/*.{js,cjs,mjs}", "tests/**/*.{js,cjs,mjs}", "__tests__/**/*.{js,jsx,ts,tsx}", "jest/**/*.{js,ts}", "*.config.{js,cjs,mjs}"],
