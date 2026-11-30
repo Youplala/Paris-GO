@@ -1,23 +1,24 @@
 /* Paris GO — site public
-   Identité : le dossier d'archive. Papier crème de l'obturateur, bleu nuit du splash,
-   cuivre et laiton des annotations, grille de 250 m en filigrane. */
+   Pages de service (assistance, confidentialité, conditions, sources). Même charte que
+   l'application et que la page d'accueil (assets/site.css) : papier « fog », bleu nuit,
+   orange GO, polices système Avenir Next Condensed et New York, sans police distante. */
 
 :root {
   /* Palette (icône + src/constants/theme.ts) */
-  --navy: #0f233a;
-  --navy-deep: #0a1826;
-  --paris: #163f5b;
-  --mist: #dde8ec;
-  --paper: #f3ede1;
-  --paper-deep: #e8dfcc;
-  --cream: #faf6ee;
+  --navy: #0d2a3c;
+  --navy-deep: #081116;
+  --paris: #153953;
+  --mist: #e8e2d7;
+  --paper: #f4f1ec;
+  --paper-deep: #e8e2d7;
+  --cream: #fbf9f5;
   --archive: #d9d2c4;
-  --ink: #17262f;
-  --ink-soft: #4d606a;
+  --ink: #0d2a3c;
+  --ink-soft: #56646b;
   --brass: #f0b642;
-  --copper: #b95f3e;
-  --copper-deep: #9a4c30;
-  --lichen: #70897c;
+  --copper: #cc481c;
+  --copper-deep: #b23d15;
+  --lichen: #4f8a6b;
 
   /* Rôles */
   --bg: var(--paper);
@@ -39,9 +40,9 @@
   --panel-rule: rgba(221, 232, 236, 0.16);
   --shadow: 0 30px 70px -30px rgba(10, 24, 38, 0.45);
 
-  --font-display: "Bricolage Grotesque", "Avenir Next Condensed", "Arial Narrow", sans-serif;
-  --font-body: "Newsreader", "New York", Georgia, "Times New Roman", serif;
-  --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-display: "Avenir Next Condensed", "Avenir Next", "Arial Narrow", system-ui, sans-serif;
+  --font-body: "New York", ui-serif, Georgia, "Times New Roman", serif;
+  --font-mono: ui-monospace, "SF Mono", Menlo, monospace;
 
   --content: 1160px;
   --reading: 720px;

@@ -5,7 +5,15 @@ on:
     branches: [main]
     paths:
       - "site/**"
+      - "scripts/build-game-data.mjs"
+      - "src/utils/community-stats.ts"
       - ".github/workflows/pages.yml"
+  # L'instantané quotidien est poussé avec le jeton du workflow, qui ne déclenche pas d'autre
+  # workflow sur push : on redéploie quand il se termine, pour que le jeu suive les reprises.
+  workflow_run:
+    workflows: ["Instantané des données"]
+    branches: [main]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -19,6 +27,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -26,6 +35,13 @@ jobs:
     steps:
       - name: Récupérer le dépôt
         uses: actions/checkout@v4
+      - name: Configurer Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Régénérer les données du jeu et de la page d'accueil
+        # Liste blanche de champs publics, depuis l'instantané déjà contrôlé par snapshot.yml.
+        run: node scripts/build-game-data.mjs
       - name: Configurer GitHub Pages
         uses: actions/configure-pages@v5
       - name: Charger le site statique

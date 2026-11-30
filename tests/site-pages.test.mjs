@@ -6,12 +6,15 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const site = path.join(root, 'site');
+const pagesUrl = new URL('https://youplala.github.io/Paris-GO/');
 const pages = [
   ['/', 'index.html'],
   ['/support/', 'support/index.html'],
   ['/confidentialite/', 'confidentialite/index.html'],
   ['/conditions/', 'conditions/index.html'],
   ['/sources/', 'sources/index.html'],
+  ['/play/', 'play/index.html'],
+  ['/daily/', 'daily/index.html'],
 ];
 
 function read(relativePath) {
@@ -24,20 +27,24 @@ test('publie toutes les pages requises par la fiche App Store', () => {
     assert.match(html, /<html lang="fr">/);
     assert.match(html, /<meta name="viewport"/);
     assert.match(html, /<title>[^<]+<\/title>/);
-    assert.match(html, new RegExp(`https://youplala\\.github\\.io/reprise${route.replaceAll('/', '\\/')}`));
+    const publicUrl = new URL(route.slice(1), pagesUrl).href;
+    assert.ok(html.includes(`<meta property="og:url" content="${publicUrl}">`), publicUrl);
+    const canonical = route === '/daily/' ? new URL('play/', pagesUrl).href : publicUrl;
+    assert.ok(html.includes(`<link rel="canonical" href="${canonical}">`), canonical);
   }
 });
 
 test('résout chaque lien interne vers un fichier du site', () => {
-  for (const [, relativePath] of pages) {
+  for (const relativePath of [...pages.map(([, file]) => file), '404.html']) {
     const html = read(`site/${relativePath}`);
     const links = [...html.matchAll(/(?:href|src)="([^"#?]+)"/g)]
       .map((match) => match[1])
-      .filter((link) => !/^(?:https?:|mailto:|tel:)/.test(link));
+      .filter((link) => link.startsWith(pagesUrl.href) || !/^(?:https?:|mailto:|tel:)/.test(link))
+      .map((link) => link.replace(pagesUrl.origin, ''));
     const pageDirectory = path.dirname(path.join(site, relativePath));
     for (const link of links) {
-      const candidate = link.startsWith('/reprise/')
-        ? path.join(site, decodeURIComponent(link.slice('/reprise/'.length)))
+      const candidate = link.startsWith(pagesUrl.pathname)
+        ? path.join(site, decodeURIComponent(link.slice(pagesUrl.pathname.length)))
         : path.resolve(pageDirectory, decodeURIComponent(link));
       const resolved = link.endsWith('/') ? path.join(candidate, 'index.html') : candidate;
       assert.ok(fs.existsSync(resolved), `${relativePath}: ${link} ne résout pas vers ${resolved}`);
@@ -49,7 +56,12 @@ test('la confidentialité décrit le traitement local et le dépôt tiers manuel
   const privacy = read('site/confidentialite/index.html');
   assert.match(privacy, /sans compte/);
   assert.match(privacy, /photothèque en ajout uniquement/);
-  assert.match(privacy, /Le commentaire public reste vide/);
+  assert.match(privacy, /sélecteur privé du système transmet uniquement la photo sélectionnée/);
+  assert.match(privacy, /La date et le GPS sont conservés séparément/);
+  assert.match(privacy, /copie image est réencodée sans métadonnées/);
+  assert.match(privacy, /Photo refaite avec Paris GO/);
+  assert.match(privacy, /confirmation de réception est distincte de la publication/);
+  assert.match(privacy, /maps\/documentation\/android-sdk\/play-data-disclosure/);
   assert.match(privacy, /Aucun dépôt n’est automatique/);
   assert.match(privacy, /transmises directement à l’Observatoire/);
   assert.match(privacy, /OpenStreetMap/);
@@ -63,12 +75,24 @@ test('propose un canal d’assistance privé', () => {
   assert.match(support, /Assistance privée/);
 });
 
-test('les métadonnées Apple pointent vers les pages GitHub Pages', () => {
-  const config = JSON.parse(read('store.config.json'));
-  const info = config.apple.info['fr-FR'];
-  assert.equal(info.marketingUrl, 'https://youplala.github.io/reprise/');
-  assert.equal(info.supportUrl, 'https://youplala.github.io/reprise/support/');
-  assert.equal(info.privacyPolicyUrl, 'https://youplala.github.io/reprise/confidentialite/');
+test('plan du site, robots et partage utilisent les URL publiques', () => {
+  const sitemap = read('site/sitemap.xml');
+  for (const [route] of pages) {
+    assert.ok(sitemap.includes(`<loc>${new URL(route.slice(1), pagesUrl)}</loc>`), route);
+  }
+  assert.ok(read('site/robots.txt').includes(`Sitemap: ${new URL('sitemap.xml', pagesUrl)}`));
+  assert.ok(read('site/play/game.js').includes(pagesUrl.href));
+  for (const file of [...pages.map(([, name]) => name), '404.html', 'robots.txt', 'sitemap.xml', 'play/game.js']) {
+    assert.doesNotMatch(read('site/' + file), /youplala\.github\.io\/reprise\/|(?:src|href)="\/reprise\//i);
+  }
+});
+
+test('les métadonnées Apple partagent une base commune pour le site', () => {
+  const info = JSON.parse(read('store.config.json')).apple.info['fr-FR'];
+  const marketing = new URL(info.marketingUrl);
+  assert.equal(marketing.origin, pagesUrl.origin);
+  assert.equal(info.supportUrl, new URL('support/', marketing).href);
+  assert.equal(info.privacyPolicyUrl, new URL('confidentialite/', marketing).href);
 });
 
 test('le workflow publie uniquement le répertoire statique site', () => {
@@ -76,5 +100,6 @@ test('le workflow publie uniquement le répertoire statique site', () => {
   assert.match(workflow, /pages: write/);
   assert.match(workflow, /id-token: write/);
   assert.match(workflow, /path: site/);
+  assert.match(workflow, /node scripts\/build-game-data\.mjs/);
   assert.match(workflow, /actions\/deploy-pages@v4/);
 });
