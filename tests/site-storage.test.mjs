@@ -73,5 +73,19 @@ test('valid storage round-trips and bogus coordinates and timestamps never reach
     days: { [day]: { ...game, progress: { guess: { lat: '48.8', lon: 2 }, hint: 1, stripX: -5, deadline: now + 90_000, blinkEnds: now + 3001 } } },
   }, now);
   assert.equal(result.repaired, true);
-  assert.deepEqual(result.data.days[day].progress, { guess: null, hint: false, stripX: null, deadline: null, blinkEnds: null });
+  assert.deepEqual(result.data.days[day].progress, { guess: null, hintCost: 0, hintOpen: false, stripX: null, deadline: null, blinkEnds: null });
+});
+
+test('old paid previews migrate and a hidden full reveal retains its cost after reload', () => {
+  const match = (progress) => ({ days: { [day]: { ...game, progress } } });
+  const old = normalizeGameStorage(match({ hint: true }), 0);
+  assert.equal(old.repaired, false);
+  assert.equal(old.data.days[day].progress.hintCost, 500);
+  assert.equal(old.data.days[day].progress.hintOpen, true);
+
+  const full = normalizeGameStorage(match({ hintCost: 1000, hintOpen: false }), 0);
+  const restored = readGameStorage(() => JSON.stringify(full.data));
+  assert.equal(restored.repaired, false);
+  assert.equal(restored.data.days[day].progress.hintCost, 1000);
+  assert.equal(restored.data.days[day].progress.hintOpen, false);
 });

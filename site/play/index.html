@@ -130,11 +130,11 @@
       <div class="photo-viewport" id="photo-viewport" tabindex="0" role="region" aria-label="Photo de 1970. Après avoir zoomé, les flèches déplacent la photo.">
         <div class="photo-wrap" id="photo-wrap">
           <img id="photo" alt="Photographie de Paris prise en 1970 : retrouvez où elle a été prise" decoding="async" draggable="false">
-          <div class="now-strip" id="now-strip" hidden aria-hidden="true">
-            <img id="now-img" alt="" decoding="async" draggable="false">
-            <span>Aujourd’hui</span>
+          <div class="now-strip" id="now-strip" hidden>
+            <img id="now-img" alt="La rue photographiée aujourd’hui" decoding="async" draggable="false">
+            <span id="hint-year">Aujourd’hui · aperçu</span>
           </div>
-          <p class="mount" id="mount" aria-hidden="true"><span id="mount-n">N° 1</span><span>Paris · 1970</span><span>24×36</span></p>
+          <p class="mount" id="mount" aria-hidden="true"><span id="mount-n">N° 1</span><span id="mount-era">Paris · 1970</span><span>24×36</span></p>
         </div>
         <div class="blink-veil" id="blink-veil"><p>La photo s’est effacée.<br><span>Fiez-vous à votre mémoire.</span></p></div>
         <div class="loader" id="loader" aria-hidden="true"></div>
@@ -150,7 +150,8 @@
           <button type="button" id="zoom-reset" aria-label="Recadrer">⟲</button>
           <button type="button" id="zoom-in" aria-label="Zoomer">+</button>
         </div>
-        <button class="hint" id="hint-btn" type="button" aria-label="Indice, un bout d’aujourd’hui, moins 500 points">Indice <span>−500 pts</span></button>
+        <button class="hint" id="hint-btn" type="button" aria-controls="now-strip" aria-expanded="false"><span id="hint-label">Aperçu actuel</span> <span class="hint-price" id="hint-price">−500 pts</span></button>
+        <button class="hint" id="hint-full-btn" type="button" aria-controls="now-strip" aria-label="Voir la photo entière pour 500 points de plus" hidden>Photo entière <span class="hint-price">−500 pts</span></button>
         <p class="hint-text" id="hint-text" role="status" hidden></p>
         <span id="credit-guess" class="sr"></span>
       </div>
@@ -211,7 +212,7 @@
         </div>
         <div class="scores">
           <div class="score"><span>Distance</span><b id="sc-distance"></b><small id="sc-walk"></small></div>
-          <div class="score"><span>Points</span><b id="sc-points"></b><small>/ 5&nbsp;000</small></div>
+          <div class="score"><span>Points</span><b id="sc-points"></b><small id="sc-points-max">/ 5&nbsp;000</small></div>
           <div class="score"><span>Total</span><b id="sc-total"></b><small id="sc-total-max"></small></div>
           <div class="next">
             <p class="kbd-hint"><kbd>Espace</kbd> pour continuer</p>

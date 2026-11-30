@@ -3,14 +3,12 @@
    Données : photos.json, généré par scripts/build-game-data.mjs depuis le snapshot public.
    Tout reste dans le navigateur : scores, réglages et parties sont dans localStorage. */
 import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMidnight, ROUNDS, spread } from './daily.mjs';
-
-import { DEFAULT_SETTINGS, MAX_POINTS, normalizeGameStorage, readGameStorage } from './storage.mjs';
+import { DEFAULT_SETTINGS, HINT_FULL_COST, HINT_PEEK_COST, MAX_POINTS, normalizeGameStorage, readGameStorage } from './storage.mjs';
 
 (() => {
   'use strict';
 
   const GAME_NAME = 'Parisdle';
-  const HINT_COST = 500;
   /** Le maximum dans ce rayon, puis décroissance douce : trouver le bon quartier rapporte déjà. */
   const PERFECT_RADIUS = 25;
   const DECAY_METRES = 1600;
@@ -300,7 +298,7 @@ import { DEFAULT_SETTINGS, MAX_POINTS, normalizeGameStorage, readGameStorage } f
   let arrCounts = new Map();
   const game = {
     kind: 'free', date: '', settings: null, photos: [], index: 0, rounds: [],
-    guess: null, guessMarker: null, hint: false, opponent: null,
+    guess: null, guessMarker: null, hintCost: 0, hintOpen: false, opponent: null,
   };
   let timerId = null;
   let blinkId = null;
@@ -465,7 +463,9 @@ import { DEFAULT_SETTINGS, MAX_POINTS, normalizeGameStorage, readGameStorage } f
     const { blink, mono, nozoom, nolabels } = game.settings.modes;
     game.guess = progress?.guess ?? null;
     game.guessMarker = null;
-    game.hint = progress?.hint ?? false;
+    game.hintCost = progress?.hintCost ?? 0;
+    game.hintOpen = progress?.hintOpen ?? false;
+    game.hintReady = false;
     game.deadline = progress?.deadline ?? null;
     game.blinkEnds = progress?.blinkEnds ?? null;
     document.body.classList.toggle('mono', mono);
@@ -486,9 +486,13 @@ import { DEFAULT_SETTINGS, MAX_POINTS, normalizeGameStorage, readGameStorage } f
     game.stripX = progress?.stripX ?? (0.14 + Math.random() * 0.48);
     $('now-strip').hidden = true;
     $('hint-text').hidden = true;
+    $('hint-full-btn').hidden = true;
+    $('hint-full-btn').disabled = false;
+    $('now-img').onload = null;
+    $('now-img').onerror = null;
 
     const stage = $('stage');
-    stage.classList.remove('loaded', 'blinked', 'photo-failed');
+    stage.classList.remove('loaded', 'blinked', 'photo-failed', 'hint-full');
     $('now-strip').classList.remove('wipe');
     resetZoom();
     const img = $('photo');
@@ -514,9 +518,9 @@ import { DEFAULT_SETTINGS, MAX_POINTS, normalizeGameStorage, readGameStorage } f
       stage.classList.remove('photo-failed');
       stage.classList.add('loaded');
       $('photo-error').hidden = true;
-      $('hint-btn').hidden = !photo.after || blink || game.hint;
-      layoutMount();
-      if (game.hint) showHint(photo, true);
+      $('hint-btn').hidden = !photo.after || blink;
+      renderHint();
+      if (photo.after && !blink && game.hintOpen) unlockHint(game.hintCost);
       if (blink) {
         const ends = Date.now() + 3000;
         blinkId = setTimeout(() => stage.classList.add('blinked'), Math.max(0, (progress?.blinkEnds ?? ends) - Date.now()));
@@ -579,40 +583,83 @@ import { DEFAULT_SETTINGS, MAX_POINTS, normalizeGameStorage, readGameStorage } f
       persistProgress();
     });
   }
-  /** L’indice coûte des points seulement quand sa photo a été chargée. */
-  function showHint(photo, restored = false) {
+  function renderHint() {
+    const open = game.hintReady && game.hintOpen;
+    const full = game.hintCost === HINT_FULL_COST;
     const button = $('hint-btn');
-    if (button.disabled) return;
+    button.setAttribute('aria-expanded', String(open));
+    $('hint-label').textContent = game.hintCost
+      ? (open ? 'Masquer l’indice' : 'Réafficher l’indice')
+      : 'Aperçu actuel';
+    $('hint-price').hidden = game.hintCost > 0;
+    $('hint-full-btn').hidden = button.hidden || game.hintCost !== HINT_PEEK_COST;
+    $('stage').classList.toggle('hint-full', open && full);
+    $('now-strip').hidden = !open;
+    $('hint-year').textContent = full ? 'Aujourd’hui · photo entière' : 'Aujourd’hui';
+    $('mount-era').textContent = open && full ? 'Paris · Aujourd’hui' : 'Paris · 1970';
+    layoutMount();
+    if (open) layoutStrip();
+  }
+  /** Une photo indisponible ne peut pas déclencher une nouvelle pénalité. */
+  function unlockHint(cost) {
+    const photo = current();
+    const button = $('hint-btn');
+    if (document.body.dataset.state !== 'guess' || button.disabled || button.hidden || !photo.after) return;
+    const upgrade = $('hint-full-btn');
     const strip = $('now-strip');
-    const img = $('now-img');
     const status = $('hint-text');
-    button.disabled = true;
-    const isCurrent = () => current() === photo && document.body.dataset.state === 'guess';
-    const failed = () => {
-      if (!isCurrent()) return;
-      status.hidden = false;
-      status.textContent = restored ? 'Indice indisponible pour le moment.' : 'Indice indisponible pour le moment. Aucun point déduit.';
+    const returnFocus = cost === HINT_FULL_COST && document.activeElement === upgrade;
+    const apply = () => {
+      game.hintCost = Math.max(game.hintCost, cost);
+      game.hintReady = true;
+      game.hintOpen = true;
       button.disabled = false;
-    };
-    const timeout = setTimeout(failed, 8000);
-    img.onload = () => {
-      clearTimeout(timeout);
-      if (!isCurrent()) return;
-      game.hint = true;
-      button.hidden = true;
-      status.hidden = false;
-      status.textContent = 'Indice utilisé · −500 pts';
-      layoutStrip();
-      strip.hidden = false;
+      upgrade.disabled = false;
+      status.hidden = true;
+      renderHint();
+      strip.classList.remove('wipe');
+      void strip.offsetWidth;
       strip.classList.add('wipe');
+      if (returnFocus) button.focus({ preventScroll: true });
       persistProgress();
     };
-    img.onerror = () => { clearTimeout(timeout); failed(); };
+    if (game.hintReady) {
+      apply();
+      return;
+    }
+
+    button.disabled = true;
+    upgrade.disabled = true;
+    const img = $('now-img');
+    const settle = (ready) => {
+      clearTimeout(game.hintLoadId);
+      img.onload = null;
+      img.onerror = null;
+      if (current() !== photo || document.body.dataset.state !== 'guess') return;
+      if (ready) {
+        apply();
+        return;
+      }
+      game.hintOpen = false;
+      button.disabled = false;
+      upgrade.disabled = false;
+      status.hidden = false;
+      status.textContent = 'Photo d’aujourd’hui indisponible. Aucun point supplémentaire déduit.';
+      renderHint();
+      persistProgress();
+    };
+    game.hintLoadId = setTimeout(() => settle(false), 8000);
+    img.onload = () => settle(true);
+    img.onerror = () => settle(false);
     img.src = imageUrl(photo.after, photoWidth());
   }
   function useHint() {
-    if (document.body.dataset.state === 'guess' && !game.hint && current().after) showHint(current());
+    if (!game.hintReady) return unlockHint(game.hintCost || HINT_PEEK_COST);
+    game.hintOpen = !game.hintOpen;
+    renderHint();
+    persistProgress();
   }
+
   /** Le cadre de diapositive suit l'image, quelle que soit sa taille affichée. */
   function layoutMount() {
     const photo = $('photo');
@@ -632,8 +679,9 @@ import { DEFAULT_SETTINGS, MAX_POINTS, normalizeGameStorage, readGameStorage } f
     const top = photo.offsetTop + photo.clientTop;
     const w = photo.clientWidth;
     const h = photo.clientHeight;
-    const x = Math.round(w * (game.stripX || 0.4));
-    const sw = Math.round(w * 0.24);
+    const full = game.hintCost === HINT_FULL_COST;
+    const x = full ? 0 : Math.round(w * Math.min(game.stripX, 0.62));
+    const sw = full ? w : Math.round(w * 0.38);
     Object.assign(strip.style, { left: left + x + 'px', top: top + 'px', width: sw + 'px', height: h + 'px' });
     Object.assign($('now-img').style, { left: -x + 'px', width: w + 'px', height: h + 'px' });
   }
@@ -670,6 +718,7 @@ import { DEFAULT_SETTINGS, MAX_POINTS, normalizeGameStorage, readGameStorage } f
     clearInterval(timerId);
     clearTimeout(blinkId);
     clearTimeout(game.loadId);
+    clearTimeout(game.hintLoadId);
     timerId = null;
     blinkId = null;
   }
@@ -704,12 +753,13 @@ import { DEFAULT_SETTINGS, MAX_POINTS, normalizeGameStorage, readGameStorage } f
     const photo = current();
     const guess = reason === 'photo' ? null : game.guess;
     const d = guess ? distanceMetres(guess, photo) : null;
-    const pts = Math.max(0, pointsFor(d) - (game.hint && d != null ? HINT_COST : 0));
+    const pts = Math.max(0, pointsFor(d) - game.hintCost);
     const round = {
       id: photo.id,
       d: d == null ? null : Math.round(d),
       pts,
-      hint: game.hint,
+      hint: game.hintCost > 0,
+      hintCost: game.hintCost,
       reason,
       guess,
     };
@@ -766,6 +816,7 @@ import { DEFAULT_SETTINGS, MAX_POINTS, normalizeGameStorage, readGameStorage } f
     void stamp.offsetWidth;
     stamp.classList.add('in');
     countUp($('sc-points'), round.pts, (v) => fmtInt.format(Math.round(v)), 900);
+    $('sc-points-max').textContent = round.hintCost ? '−' + fmtInt.format(round.hintCost) + ' pts d’indice' : '/ 5 000';
     $('sc-total').textContent = fmtInt.format(total());
     $('sc-total-max').textContent = '/ ' + fmtInt.format((game.index + 1) * MAX_POINTS);
     const last = game.index === ROUNDS - 1;
@@ -798,12 +849,16 @@ import { DEFAULT_SETTINGS, MAX_POINTS, normalizeGameStorage, readGameStorage } f
   }
 
   // ---------- Fin ----------
+  function roundProgress() {
+    const { guess, hintCost, hintOpen, stripX, deadline, blinkEnds } = game;
+    return { guess, hintCost, hintOpen, stripX, deadline, blinkEnds };
+  }
   function persistProgress(inProgress = true) {
     const latest = load() ?? store;
     const record = {
       ids: game.photos.map(({ id }) => id),
       rounds: game.rounds,
-      progress: inProgress ? { guess: game.guess, hint: game.hint, stripX: game.stripX, deadline: game.deadline, blinkEnds: game.blinkEnds } : null,
+      progress: inProgress ? roundProgress() : null,
     };
     if (isDaily()) {
       const days = latest.days ?? store.days;
@@ -1037,7 +1092,7 @@ import { DEFAULT_SETTINGS, MAX_POINTS, normalizeGameStorage, readGameStorage } f
   photoViewport.addEventListener('pointerup', endPointer);
   photoViewport.addEventListener('pointercancel', endPointer);
   photoViewport.addEventListener('lostpointercapture', endPointer);
-  window.addEventListener('resize', () => { applyZoom(); layoutMount(); if (game.hint) layoutStrip(); });
+  window.addEventListener('resize', () => { applyZoom(); layoutMount(); if (game.hintOpen) layoutStrip(); });
 
   // ---------- Comparateur ----------
   function showComparison(root, photo, beforeId, afterId, rangeId) {
@@ -1123,6 +1178,7 @@ import { DEFAULT_SETTINGS, MAX_POINTS, normalizeGameStorage, readGameStorage } f
   $('action-btn').addEventListener('click', () => validate(false));
   $('next-btn').addEventListener('click', next);
   $('hint-btn').addEventListener('click', useHint);
+  $('hint-full-btn').addEventListener('click', () => unlockHint(HINT_FULL_COST));
   $('zoom-in').addEventListener('click', () => zoomCenter(1.6));
   $('zoom-out').addEventListener('click', () => zoomCenter(1 / 1.6));
   $('zoom-reset').addEventListener('click', resetZoom);
@@ -1130,7 +1186,7 @@ import { DEFAULT_SETTINGS, MAX_POINTS, normalizeGameStorage, readGameStorage } f
   $('home-btn').addEventListener('click', () => { history.replaceState(null, '', location.pathname); openLobby(); });
 
   $('photo-retry').addEventListener('click', () => {
-    startRound({ guess: game.guess, hint: game.hint, stripX: game.stripX, deadline: game.deadline, blinkEnds: game.blinkEnds });
+    startRound(roundProgress());
   });
   $('photo-skip').addEventListener('click', () => recordRound('photo'));
   $('resume-btn').addEventListener('click', resumeFree);
@@ -1140,7 +1196,7 @@ import { DEFAULT_SETTINGS, MAX_POINTS, normalizeGameStorage, readGameStorage } f
     event.currentTarget.textContent = wide ? 'Réduire le plan' : 'Agrandir le plan';
     map.resize();
     layoutMount();
-    if (game.hint) layoutStrip();
+    if (game.hintOpen) layoutStrip();
   });
   $('lob-full').addEventListener('click', () => openViewer(lobbyPhoto, $('lob-range').value));
   $('res-full').addEventListener('click', () => openViewer(current(), $('range').value));

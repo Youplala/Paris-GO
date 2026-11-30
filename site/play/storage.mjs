@@ -1,6 +1,8 @@
 import { isDailyDate, ROUNDS } from './daily.mjs';
 
 export const MAX_POINTS = 5000;
+export const HINT_PEEK_COST = 500;
+export const HINT_FULL_COST = 1000;
 export const DEFAULT_SETTINGS = {
   timer: 0,
   area: 'paris',
@@ -44,9 +46,14 @@ export function normalizeGameStorage(raw, now = Date.now()) {
   function progress(value) {
     const source = recover(value, (entry) => entry === null || isRecord(entry), null);
     if (!source) return null;
+    const legacyHint = recover(source.hint, (hint) => typeof hint === 'boolean', false);
+    const hintCost = recover(source.hintCost, (cost) => [0, HINT_PEEK_COST, HINT_FULL_COST].includes(cost),
+      legacyHint ? HINT_PEEK_COST : 0);
+    const hintOpen = recover(source.hintOpen, (open) => typeof open === 'boolean', hintCost > 0);
     return {
       guess: position(source.guess),
-      hint: recover(source.hint, (hint) => typeof hint === 'boolean', false),
+      hintCost,
+      hintOpen: hintCost > 0 && hintOpen,
       stripX: recover(source.stripX, (x) => x === null || inRange(x, 0, 0.76), null),
       deadline: recover(source.deadline, (time) => time === null || Number.isSafeInteger(time) && inRange(time, 0, now + 60_000), null),
       blinkEnds: recover(source.blinkEnds, (time) => time === null || Number.isSafeInteger(time) && inRange(time, 0, now + 3000), null),
@@ -76,6 +83,9 @@ export function normalizeGameStorage(raw, now = Date.now()) {
         pts: round.pts,
         d: round.d,
         hint: recover(round.hint, (hint) => typeof hint === 'boolean', false),
+        ...(round.hintCost === undefined ? {} : {
+          hintCost: recover(round.hintCost, (cost) => [0, HINT_PEEK_COST, HINT_FULL_COST].includes(cost), 0),
+        }),
         reason: recover(round.reason, (reason) => ['', 'time', 'photo'].includes(reason), ''),
         guess: position(round.guess),
       });

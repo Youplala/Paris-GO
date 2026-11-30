@@ -260,6 +260,9 @@ body.mono .photo-wrap img { filter: grayscale(1) contrast(1.05); }
   box-shadow: 0 0 0 2px var(--fog), 0 10px 30px -10px rgba(8, 17, 22, 0.6);
 }
 .now-strip img { position: absolute; top: 0; object-fit: cover; max-width: none; }
+.hint-full .now-strip { background: var(--ink); }
+.hint-full .now-strip img { object-fit: contain; }
+.hint-full #photo { visibility: hidden; }
 .now-strip span {
   position: absolute; top: 8px; left: 50%; transform: translateX(-50%); white-space: nowrap;
   padding: 3px 9px; border-radius: 999px; background: var(--go); color: #fff;
@@ -298,7 +301,7 @@ body.nozoom .photo-viewport { touch-action: pan-y; }
 .zoom-tools button:hover, .hint:hover { background: var(--mist); }
 body.nozoom .zoom-tools { display: none; }
 .hint { padding: 6px 12px; font-size: 15px; }
-.hint span { color: var(--go-dark); margin-left: 4px; }
+.hint-price { color: var(--go-dark); margin-left: 4px; }
 .hint-text { margin: 0; font: 600 14px var(--display); color: var(--ink-soft); }
 body.nozoom .photo-toolbar:not(:has(.hint:not([hidden]), .hint-text:not([hidden]))) { display: none; }
 
