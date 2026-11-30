@@ -36,6 +36,10 @@ Ce que Paris GO utilise :
    intégrée. Paris GO préremplit uniquement des champs publics vides (date, lieu, coordonnées, modèle
    d'appareil) et prépare les deux images attendues par votre mode d'emploi : la photographie
    actuelle de l'utilisateur et une copie de la photographie d'archive de la BHVP correspondante.
+   Un avis préalable indique que la position disponible est fournie au formulaire et à son
+   géocodeur dès l’ouverture volontaire pour préparer l’adresse. Le client public utilise
+   Nominatim et peut compléter le code postal via geo.api.gouv.fr/communes ; ce constat repose
+   sur la lecture de son code public, sans envoi de GPS personnel pour cette vérification.
    L’identité n’est préremplie que si l’utilisateur a choisi de la mémoriser localement ; il peut
    l’oublier. Un avis annonce que la mention « Photo refaite avec Paris GO. » sera ajoutée au
    commentaire lors de son envoi. L’app ne coche aucun consentement et ne déclenche jamais

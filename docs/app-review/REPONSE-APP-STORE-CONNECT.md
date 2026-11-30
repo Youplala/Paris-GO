@@ -62,14 +62,18 @@ but browsing can be tested elsewhere.
   available in Mes photos.
 - Import: choose one existing photo through the private system Photos picker or Files picker.
   There is no general Photos-library read request. The app reads its available capture date and
-  GPS, then stores a re-encoded image without metadata. The date/GPS are kept separately in the
+  GPS, then stores a JPEG without EXIF, XMP, IPTC or comments, retaining colour profiles.
+  An OS-masked location is not retrieved elsewhere. The date/GPS are kept separately in the
   local photo record to prepare the contribution point. Imported photos are not copied back into
   Photos. A missing GPS is not replaced with an invented precise capture location.
 - Sharing: the system share sheet receives a before/after card with credits, a message and the
   public site link; the receiving app decides which items it retains. Sharing remains voluntary.
 - Official form: “Contribuer à l’Observatoire” loads
   https://observatoire-photo.paris/elements/add in a WebView. It prepares date, place, coordinates,
-  device information and two image files, reference first and current photo second. Identity is
+  device information and two image files, reference first and current photo second.
+  Opening the form makes the available photo coordinates
+  available to the official form and its geocoder to prepare the address, before final submission.
+  A notice beside the contribution action explains this beforehand. Identity is
   prefilled only if the user chose to remember contributor information locally; it can be
   forgotten. Consent boxes and the final send action remain manual. The comment is editable;
   an on-screen notice explains that “Photo refaite avec Paris GO.” is appended at user-triggered
@@ -91,6 +95,11 @@ but browsing can be tested elsewhere.
 - Automattic / i0.wp.com distributes Observatoire images.
 - observatoire-photo.paris hosts the user-controlled official WebView form. Navigation and
   attachment authorization are restricted; the app does not submit on the user’s behalf.
+- At voluntary form opening, its geocoder receives the available coordinates to prepare the
+  address. The public form bundle uses Nominatim and may query geo.api.gouv.fr/communes for
+  postal information. This was established by reading public code, without sending personal
+  coordinates or claiming a physical-device network trace. Creating the contribution and
+  uploading its photos through the form still require the user’s final validation.
 - Native dependencies include Expo camera, location, image/document picker, image manipulation,
   file storage and add-only media library, react-native-share, react-native-view-shot and
   react-native-webview. Verify versions and permission declarations in the actual binary.
@@ -137,10 +146,14 @@ Browse viewpoints, map and community; open “Refaire cette photo” for the cam
 Review automatically keeps the photo in Mes photos, then attempts an optional add-only Photos
 copy after the animation. Import uses the private Photos/Files picker, without general Photos
 access or another library copy; capture date/GPS are stored separately from the re-encoded image.
+The JPEG has no EXIF/XMP/IPTC/comments, retains colour profiles and does not restore OS-masked GPS.
 Sharing is voluntary and includes credits and https://youplala.github.io/Paris-GO/.
 
 “Contribuer à l’Observatoire” opens https://observatoire-photo.paris/elements/add. It prepares
 public fields and two files; identity is prefilled only after local memorisation was chosen.
+Before opening it, a notice explains that the form and its geocoder receive available photo
+coordinates at opening to prepare the address. Nominatim and potentially geo.api.gouv.fr/communes
+are used by the public form client, as observed in its source without sending personal GPS.
 The user handles consent and send. A notice explains the comment signature “Photo refaite avec
 Paris GO.” at submission. Do not submit a fictitious contribution. Reception does not establish
 publication; moderation can take days, and uncertain deposits are not automatically resent.

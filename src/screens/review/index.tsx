@@ -23,6 +23,7 @@ import { IconButton } from '@/components/ui/icon-button';
 import { PrimaryButton } from '@/components/primary-button';
 import { PUBLICATION_TONES, PublicationStatusPill } from '@/components/publication-status-pill';
 import { SIMULATED_CAMERA_IMAGE } from '@/constants/demo';
+import { CONTRIBUTION_LOCATION_NOTICE } from '@/constants/legal';
 import { Fonts, Kicker, Palette, Radius, Spacing, Typography } from '@/constants/theme';
 import { useBhvpImages } from '@/hooks/use-bhvp-images';
 import { useStationDetail } from '@/hooks/use-station-detail';
@@ -368,16 +369,19 @@ export function ReviewScreen() {
           />
 
           {publicationStatus && publicationStatus !== 'draft' ? (
-            <PublicationStatusCard
-              status={publicationStatus}
-              trackable={Boolean(savedCapture?.officialSubmissionId)}
-              onOpenPublic={() => {
-                if (savedCapture?.officialSubmissionId) {
-                  router.push({ pathname: '/station/[id]', params: { id: savedCapture.officialSubmissionId } });
-                }
-              }}
-              onVerify={openObservatoire}
-            />
+            <View style={styles.contribute}>
+              {publicationStatus === 'uncertain' ? <Text style={styles.help}>{CONTRIBUTION_LOCATION_NOTICE}</Text> : null}
+              <PublicationStatusCard
+                status={publicationStatus}
+                trackable={Boolean(savedCapture?.officialSubmissionId)}
+                onOpenPublic={() => {
+                  if (savedCapture?.officialSubmissionId) {
+                    router.push({ pathname: '/station/[id]', params: { id: savedCapture.officialSubmissionId } });
+                  }
+                }}
+                onVerify={openObservatoire}
+              />
+            </View>
           ) : (
             // La contribution vient ensuite : facultative, mais c'est l'action de l'écran.
             <View style={styles.contribute}>
@@ -388,7 +392,7 @@ export function ReviewScreen() {
                 disabled={!saved}
                 onPress={openObservatoire}
               />
-              <Text style={styles.help}>Facultatif : vous vérifiez puis envoyez vous-même.</Text>
+              <Text style={styles.help}>{CONTRIBUTION_LOCATION_NOTICE}</Text>
             </View>
           )}
 

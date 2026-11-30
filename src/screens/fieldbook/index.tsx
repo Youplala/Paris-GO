@@ -16,6 +16,7 @@ import {
 } from 'react-native';
 
 import { Illustrations } from '@/constants/illustrations';
+import { CONTRIBUTION_LOCATION_NOTICE } from '@/constants/legal';
 import { useActionMenu, type MenuAction } from '@/components/action-menu';
 import { BadgeShelf } from '@/components/badge-shelf';
 import { ContributionStatusStrip } from '@/components/contribution-status-strip';
@@ -258,7 +259,11 @@ export function FieldbookScreen() {
       { label: 'Partager', run: () => share(capture) },
       { label: 'Supprimer', run: () => confirmDelete(capture), destructive: true },
     ];
-    menu.open(references.get(capture.id)?.label ?? capture.stationName ?? 'Reprise', actions);
+    menu.open(
+      references.get(capture.id)?.label ?? capture.stationName ?? 'Reprise',
+      actions,
+      contribution && status !== 'published' ? CONTRIBUTION_LOCATION_NOTICE : undefined,
+    );
   };
 
 

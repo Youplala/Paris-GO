@@ -26,8 +26,10 @@ Avec votre autorisation, l’application utilise :
 - une photo que vous choisissez vous-même dans le sélecteur du système (photothèque ou fichiers),
   si vous préférez importer une photo déjà prise. Paris GO ne reçoit que cette photo, sans accès
   au reste de votre photothèque. Il en lit seulement la date et, si elle en a un, le lieu de prise
-  de vue (GPS), pour préremplir la date et le point du formulaire de dépôt ; ces deux
-  informations restent sur votre appareil tant que vous n’envoyez pas ce formulaire. Le GPS et
+  de vue (GPS), pour préremplir la date et le point du formulaire de dépôt. Ces informations
+  restent locales tant que vous n’ouvrez pas le formulaire. Dès son ouverture, la position
+  disponible est fournie au formulaire officiel et à son géocodeur pour préparer l’adresse,
+  avant l’envoi final du dépôt. Un avis près de l’action de contribution vous l’indique. Le GPS et
   la date sont conservés séparément dans la fiche locale ; la copie image gardée est ré-encodée
   en JPEG puis débarrassée des données EXIF, XMP, IPTC et des commentaires. Les profils de couleur
   utiles à son affichage sont conservés. Si le système masque la position, Paris GO ne tente pas
@@ -61,7 +63,14 @@ L’application peut contacter :
   les photographies publiées par l’Observatoire ;
 - **`tile.openstreetmap.org`**, pour les tuiles de la carte ;
 - **`observatoire-photo.paris`**, pour le formulaire intégré lorsque vous ouvrez l’écran de dépôt.
-  Les liens vers les pages officielles peuvent aussi s’ouvrir dans votre navigateur.
+  Il reçoit alors les champs préparés, notamment la date et la position disponible. Les liens
+  vers les pages officielles peuvent aussi s’ouvrir dans votre navigateur ;
+- le **géocodeur du formulaire officiel**, pour convertir le point en adresse dès l’ouverture
+  du formulaire ou lorsque vous déplacez son repère : le client public utilise Nominatim
+  (OpenStreetMap) et peut interroger **`geo.api.gouv.fr/communes`** pour compléter le code postal.
+  Ces services reçoivent les coordonnées utilisées et les informations techniques de requête.
+  Ce fonctionnement est constaté dans le code public du formulaire, sans géocodage de données
+  personnelles exécuté pour cette vérification ; les fournisseurs du site peuvent évoluer.
 
 Ces services peuvent recevoir les informations techniques ordinaires d’une requête réseau,
 notamment l’adresse IP, selon leurs propres politiques de confidentialité.
@@ -82,6 +91,9 @@ L’écran « Dépôt officiel » affiche dans une vue web le formulaire du site
 [observatoire-photo.paris](https://observatoire-photo.paris/), animé par le CAUE de Paris.
 Paris GO peut y préparer la date, le lieu, les coordonnées du point de vue, le modèle d’appareil et
 les deux pièces jointes attendues : la photographie d’archive puis la photographie actuelle.
+La position disponible est communiquée au formulaire et à son géocodeur dès l’ouverture pour
+préparer l’adresse ; ouvrir ce formulaire n’enregistre pas une contribution. Le dépôt et le
+téléversement des photos par le formulaire demandent toujours votre validation finale.
 Le commentaire reste libre pendant la saisie ; lors de l’envoi que vous déclenchez, la mention
 « Photo refaite avec Paris GO. » y est ajoutée si Paris GO n’y est pas déjà mentionné. Un avis
 près du champ vous l’indique. Vous pouvez modifier ou remplacer les éléments préparés. Votre
@@ -90,7 +102,8 @@ la renseignez vous-même. Vous cochez vous-même les consentements, vérifiez le
 déclenchez l’envoi. Aucun dépôt n’est automatique.
 
 Lorsque vous validez ce formulaire, les informations et photos choisies sont transmises directement
-au site de l’Observatoire, et non à l’éditeur de Paris GO. Leur traitement, leur modération, leur
+au site de l’Observatoire pour enregistrer le dépôt, et non à l’éditeur de Paris GO. Cette étape
+est distincte de la préparation du point et du géocodage déjà effectués à l’ouverture. Leur traitement, leur modération, leur
 publication et leur durée de conservation relèvent de l’Observatoire et de ses propres conditions.
 Une confirmation de réception ne vaut pas publication : la modération peut prendre plusieurs
 jours. Paris GO recherche ensuite l’identifiant du dépôt dans l’instantané public actualisé et

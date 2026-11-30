@@ -43,7 +43,12 @@ Le contrôle du 30 novembre 2026 n’est pas une garantie pour le jour de l’en
    séparément du fichier ré-encodé. Vérifier le repli sans GPS sans inventer une position précise.
 7. Partage : ouvrir la feuille de partage d’une comparaison ; vérifier carte, crédits, texte et
    lien `https://youplala.github.io/Paris-GO/`, puis annuler sans message envoyé.
-8. « Contribuer à l’Observatoire » : montrer le formulaire officiel, les informations préparées
+8. Avant d’ouvrir « Contribuer à l’Observatoire », montrer l’avis : la position disponible est
+   communiquée au formulaire et à son géocodeur dès l’ouverture pour préparer l’adresse.
+   Utiliser une donnée synthétique pour la recette ; sans GPS à communiquer, ne pas inventer
+   de point. Le client public utilise Nominatim et peut compléter le code postal via
+   `geo.api.gouv.fr/communes`, constat par lecture du bundle et non par envoi de GPS personnel.
+   Montrer ensuite le formulaire officiel, les informations préparées
    et les deux fichiers (archive puis photo actuelle). Montrer que l’identité ne revient que sur
    choix de mémorisation, puis l’option d’oubli avec une identité de test non envoyée. Montrer
    l’avis annonçant la signature « Photo refaite avec Paris GO. » ajoutée au commentaire lors

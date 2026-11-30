@@ -64,7 +64,8 @@ Vos prises de vue sont gardées automatiquement dans « Mes photos ». Après l�
 une copie dans Photos est tentée avec votre autorisation d’ajout ; un refus conserve la photo dans
 l’app. Vous pouvez aussi importer une photo depuis le sélecteur privé Photos ou Fichiers, sans
 accès général à votre photothèque. Sa date et son éventuel GPS aident à préparer le dépôt ; ils
-restent séparés de la copie image ré-encodée sans métadonnées, sur votre téléphone.
+restent séparés de la copie JPEG, débarrassée des données EXIF, XMP, IPTC et commentaires,
+avec conservation des profils de couleur. Un GPS masqué par le système n’est pas recherché ailleurs.
 
 Paris GO ne crée aucun compte, n’affiche aucune publicité et ne dépose jamais une contribution à
 votre place. Le partage volontaire peut joindre une carte avant/après, les crédits, un texte et
@@ -72,8 +73,10 @@ le lien du site à l’application que vous choisissez.
 
 CONTRIBUEZ À L’OBSERVATOIRE
 
-Lorsque vous le souhaitez, Paris GO prépare les informations utiles et les deux photos dans le
-formulaire officiel de l’Observatoire. Vous gardez la main sur chaque champ, l’identité, les
+Lorsque vous ouvrez volontairement le formulaire officiel, Paris GO y prépare les informations
+utiles et les deux photos. Le formulaire et son géocodeur reçoivent dès cette ouverture la position
+disponible pour préparer l’adresse, comme annoncé près du bouton de contribution.
+Vous gardez la main sur chaque champ, l’identité, les
 consentements et l’envoi final. L’identité n’est préremplie que si vous avez choisi de la mémoriser
 localement. Le commentaire reste libre ; la mention « Photo refaite avec Paris GO. » est ajoutée
 au moment de votre envoi si Paris GO n’y est pas déjà mentionné, comme indiqué près du champ.
@@ -95,8 +98,14 @@ L’application ne nécessite aucun compte. La position est demandée lors d’u
 et la caméra à l’ouverture du viseur. Les nouvelles prises sont enregistrées automatiquement dans
 Mes photos ; la demande Photos pour la copie en ajout uniquement arrive après l’animation de la
 revue. L’import Photos utilise le sélecteur système sans lecture générale de la photothèque et
-sans nouvelle copie dans Photos. Le GPS de la prise ou de l’import reste dans la fiche locale,
-séparé du fichier image, et peut placer le point du dépôt que l’utilisateur vérifie.
+sans nouvelle copie dans Photos. Le GPS de la prise ou de l’import est conservé dans la fiche
+locale, séparé du fichier image. Dès l’ouverture volontaire du formulaire, ce point est fourni
+au formulaire et à son géocodeur pour préparer l’adresse avant la validation finale du dépôt.
+Le client public du site utilise Nominatim et peut compléter le code postal via
+`geo.api.gouv.fr/communes`. Ce constat vient de la lecture du bundle public, sans requête portant
+un GPS personnel ; ce n’est pas une capture réseau d’un appareil. L’information préalable figure
+près du bouton de contribution et dans le menu Mes photos. Le dépôt et le téléversement par le
+formulaire restent déclenchés par la personne.
 
 L’écran « Dépôt officiel » contient une WebView vers
 `https://observatoire-photo.paris/elements/add`. Paris GO préremplit seulement certains champs

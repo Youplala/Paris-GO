@@ -133,8 +133,11 @@ est le texte à rapprocher avec `site/confidentialite/index.html` ; le worker du
 - Mes photos conservé automatiquement, puis tentative d’ajout Photos après l’animation,
   avec conservation privée en cas de refus ;
 - l’import d’une seule photo via le sélecteur privé Photos/Fichiers, sans permission générale
-  de lecture ni doublon Photos ; la copie ré-encodée sans métadonnées et la date/GPS stockés
-  séparément dans la fiche locale ;
+  de lecture ni doublon Photos ; la copie JPEG sans EXIF/XMP/IPTC/commentaires, profils de couleur
+  conservés, et la date/GPS stockés séparément dans la fiche locale, sans contourner le masquage OS ;
+- le point fourni au formulaire et à son géocodeur dès l’ouverture volontaire pour préparer
+  l’adresse, annoncé près du CTA et dans le menu Mes photos ; Nominatim et, éventuellement,
+  `geo.api.gouv.fr/communes` observés dans le code public, sans envoi de GPS personnel pour ce constat ;
 - l’identité préremplie seulement après mémorisation choisie, et la possibilité d’oubli ;
 - le commentaire libre, l’avis et la signature « Photo refaite avec Paris GO. » ajoutée lors de
   l’envoi manuel si Paris GO n’est pas déjà mentionné ;
