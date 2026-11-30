@@ -31,7 +31,7 @@ Avec votre autorisation, l’application utilise :
   disponible est fournie au formulaire officiel et à son géocodeur pour préparer l’adresse,
   avant l’envoi final du dépôt. Un avis près de l’action de contribution vous l’indique. Le GPS et
   la date sont conservés séparément dans la fiche locale ; la copie image gardée est ré-encodée
-  en JPEG puis débarrassée des données EXIF, XMP, IPTC et des commentaires. Les profils de couleur
+  en JPEG puis débarrassée des données EXIF, XMP, IPTC et des commentaires. Les profils de couleur ICC
   utiles à son affichage sont conservés. Si le système masque la position, Paris GO ne tente pas
   de la retrouver dans la photothèque. L’import ne demande pas d’autorisation de lecture générale de Photos et ne
   crée pas de doublon dans Photos.

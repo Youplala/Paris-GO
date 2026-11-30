@@ -24,3 +24,16 @@ test('la politique et les notes de publication décrivent le géocodage avant va
     assert.doesNotMatch(text, /restent sur votre appareil tant que vous n’envoyez|without metadata|sans métadonnées/, path);
   }
 });
+
+test('les politiques Markdown et HTML alignent le géocodage avant validation et les profils ICC', async () => {
+  for (const path of ['docs/CONFIDENTIALITE.md', 'site/confidentialite/index.html']) {
+    const text = await read(path);
+    assert.match(text, /Nominatim/, path);
+    assert.match(text, /geo\.api\.gouv\.fr/, path);
+    assert.ok(text.split(/<\/p>|\n\s*\n/).some(paragraph =>
+      /dès (?:son |cette |l[’'])?ouverture/i.test(paragraph)
+      && /avant (?:la validation|l’envoi final)/i.test(paragraph)), path);
+    assert.match(text, /profils de couleur[\s\S]{0,30}ICC/, path);
+    assert.doesNotMatch(text, /restent sur votre appareil tant que vous n’envoyez|sans aucune métadonnée/, path);
+  }
+});
