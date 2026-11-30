@@ -13,6 +13,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   AppState,
+  BackHandler,
   Linking,
   Pressable,
   ScrollView,
@@ -124,6 +125,14 @@ export function AlignmentScreen() {
   const { detail } = useStationDetail(id);
   const [permission, requestPermission, refreshPermission] = useCameraPermissions({ get: false });
   const permissionRefreshInFlight = useRef(false);
+
+  useEffect(() => {
+    if (!importing) return;
+    // Entre l'écriture de l'intention et l'ouverture native, Retour ne doit pas terminer
+    // l'Activity parente. Une fois Fichiers affiché, Android traite lui-même son annulation.
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
+    return () => subscription.remove();
+  }, [importing]);
 
   // Archive superposée et zoom caméra, pilotés sur le thread UI par les gestes à deux doigts.
   const overlayX = useSharedValue(0);
@@ -459,6 +468,7 @@ export function AlignmentScreen() {
   };
 
   const closeAlignment = () => {
+    if (importing) return;
     if (router.canGoBack()) router.back();
     else router.replace('/');
   };

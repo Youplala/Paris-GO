@@ -16,6 +16,9 @@ import { hasCompletedOnboarding } from '@/services/onboarding';
 
 SplashScreen.preventAutoHideAsync();
 
+// Un retour de sélecteur peut démarrer directement sur le viseur : garder un accueil sous la modale.
+export const unstable_settings = { anchor: '(tabs)' };
+
 // Avertissement connu de React Native, sans conséquence : une valeur animée native émet une
 // mise à jour après le démontage de son écouteur. Il masquait le bas des écrans en développement.
 LogBox.ignoreLogs(['Sending `onAnimatedValueUpdate` with no listeners registered']);
