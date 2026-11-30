@@ -1113,6 +1113,7 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
     document.body.classList.toggle('map-open', open);
     e.currentTarget.setAttribute('aria-expanded', String(open));
     updateMapTabStops();
+    if (open) map.resize();
     updateAction();
   });
 

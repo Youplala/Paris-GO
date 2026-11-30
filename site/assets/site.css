@@ -260,11 +260,14 @@ button { font: inherit; color: inherit; cursor: pointer; }
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }
 
-/* Le recadrage met l’accent sur la superposition et les commandes de prise de vue. */
+/* Les recadrages isolent les commandes du viseur et le contenu de la communauté. */
 .viewfinder { overflow: hidden; background: #333b42; }
-.viewfinder img { position: absolute; width: 100%; height: 100%; object-fit: cover; object-position: top; top: 0; left: 0; clip-path: inset(14% 0 0); }
+.viewfinder img, .community-shot img { position: absolute; width: 100%; height: 100%; object-fit: cover; object-position: top; top: 0; left: 0; }
+.viewfinder img { clip-path: inset(14% 0 0); }
+.community-shot { overflow: hidden; background: var(--fog); }
+.community-shot img { clip-path: inset(0 0 8%); }
 .quiz-credit { font-size: 13px; line-height: 1.45; margin: 0 0 14px; }
 .quiz-credit:empty { display: none; }
 .link-btn:disabled { opacity: .6; cursor: default; }
 .compare img[hidden] { display: none; }
-@media (max-width: 900px) { .inline-shot.viewfinder { position: relative; } }
+@media (max-width: 900px) { .inline-shot:is(.viewfinder, .community-shot) { position: relative; } }
