@@ -300,7 +300,8 @@ export function AlbumScreen() {
           const firstStep = isSelected ? selected : stop.steps[0];
           return (
             <Marker
-              key={stop.label}
+              // Deux arrêts peuvent porter le même nom de lieu : l'ordre rend la clé unique.
+              key={`${order}-${stop.label}`}
               coordinate={stop}
               anchor={{ x: 0.5, y: 0.5 }}
               zIndex={isSelected ? 10 : 1}

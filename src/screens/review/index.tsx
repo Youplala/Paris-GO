@@ -39,8 +39,10 @@ import {
 } from '@/services/fieldbook';
 import { capturePublicationStatus, type CapturePublicationStatus } from '@/services/official-publication';
 import { useStations } from '@/providers/stations-provider';
+import { bhvpImageSource } from '@/services/bhvp-images';
 import type { CaptureLocation } from '@/services/review-status';
 import { formatContributorName } from '@/utils/community-stats';
+import { usePlaceName } from '@/hooks/use-place-name';
 
 export function ReviewScreen() {
   const router = useRouter();
@@ -92,6 +94,7 @@ export function ReviewScreen() {
   const [celebrationDone, setCelebrationDone] = useState(false);
   const [savedCapture, setSavedCapture] = useState<SavedCapture>();
   const { findDetail } = useStations();
+  const placeName = usePlaceName();
   // Relu à chaque retour sur la fiche : le formulaire officiel peut avoir changé le statut entre-temps.
   useFocusEffect(
     useCallback(() => {
@@ -131,7 +134,7 @@ export function ReviewScreen() {
   });
   const referenceImage =
     transportedReferenceUri
-      ? { uri: transportedReferenceUri }
+      ? bhvpImageSource(transportedReferenceUri)
       : historicalReference.image;
   const currentImage: ImageSource | undefined = uri
     ? { uri }
@@ -158,7 +161,8 @@ export function ReviewScreen() {
       // Photos attend la fin de l'animation : sa demande d'autorisation ne la coupe pas.
       const { capture, savedToLibrary } = await saveCapture({
         stationId: id,
-        stationName: detail?.name,
+        // Le nom lisible (rue, arrondissement) plutôt que le numéro de secteur.
+        stationName: detail ? placeName(id, detail.name) : undefined,
         stationAddress: detail?.address,
         frameIndex,
         imageUri: uri || undefined,
@@ -226,9 +230,7 @@ export function ReviewScreen() {
   }, [hasReference, resumed]);
 
   const archiveMetadata = isArchiveSector ? detail?.archiveMetadata[frameIndex] : detail?.referenceMetadata;
-  const placeTitle = isArchiveSector
-    ? `Secteur ${detail?.name ?? ''} · photo ${frameIndex + 1}`
-    : detail?.name ?? 'Point de vue';
+  const placeTitle = detail ? placeName(id, detail.name) : 'Point de vue';
   const archiveAuthor = archiveMetadata?.author && !/non identifi/i.test(archiveMetadata.author)
     ? formatContributorName(archiveMetadata.author)
     : undefined;

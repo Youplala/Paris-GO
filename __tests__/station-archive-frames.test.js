@@ -32,6 +32,9 @@ jest.mock('expo-router', () => ({
 jest.mock('@/hooks/use-station-detail', () => ({
   useStationDetail: () => ({ detail: mockDetail, summary: undefined, loading: false }),
 }));
+jest.mock('@/hooks/use-place-name', () => ({
+  usePlaceName: () => (_id, name) => `Secteur ${name}`,
+}));
 jest.mock('@/hooks/use-bhvp-images', () => ({
   useBhvpImages: () => ({ images: [archive(1), archive(2), archive(3)], loading: false }),
 }));

@@ -39,9 +39,10 @@ import {
   Typography,
 } from '@/constants/theme';
 import { useAlbumReferences } from '@/hooks/use-album-references';
+import { usePlaceName } from '@/hooks/use-place-name';
 import { albumTitleStore } from '@/services/album-title-store';
 import type { AlbumTitles } from '@/services/album-titles';
-import { albumDayKey, defaultAlbumTitle, formatWalkDistance, groupCapturesIntoAlbums, suggestNextPhoto, walkDistanceMeters } from '@/services/albums';
+import { albumDayKey, defaultAlbumTitle, groupCapturesIntoAlbums, suggestNextPhoto } from '@/services/albums';
 import { deleteCapture, getSavedCaptures, type SavedCapture } from '@/services/fieldbook';
 import { getFieldbookViewState } from '@/services/fieldbook-view-state';
 import {
@@ -221,10 +222,8 @@ export function FieldbookScreen() {
   const nextFrom = (todayCapture ?? realCaptures.find((capture) => capture.coordinate))?.coordinate;
   const nextPhoto = useMemo(() => suggestNextPhoto(stations, nextFrom), [stations, nextFrom]);
   const showNextWalk = Boolean(todayCapture) || albums.length === 0;
-  const totalDistance = formatWalkDistance(
-    albums.reduce((sum, album) => sum + walkDistanceMeters(album.captures.map((capture) => capture.coordinate)), 0),
-  );
   const references = useAlbumReferences(captures);
+  const placeName = usePlaceName();
   const menu = useActionMenu();
   const tileWidth = (width - Spacing.three * 2 - Spacing.twoHalf) / 2;
 
@@ -248,11 +247,6 @@ export function FieldbookScreen() {
     menu.open(references.get(capture.id)?.label ?? capture.stationName ?? 'Reprise', actions);
   };
 
-  const summary = [
-    albums.length ? `${albums.length} ${albums.length > 1 ? 'balades' : 'balade'}` : undefined,
-    `${state.kind === 'filled' ? state.count : 0} ${state.kind === 'filled' && state.count > 1 ? 'photos' : 'photo'}`,
-    totalDistance,
-  ].filter(Boolean).join(' · ');
 
   return (
     <View style={styles.screen}>
@@ -285,8 +279,8 @@ export function FieldbookScreen() {
           contentContainerStyle={styles.list}
           // Tirer pour relire le relevé public : c'est lui qui fait passer une photo à « Publiée ».
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={Palette.parisBlue} colors={[Palette.parisBlue]} />}>
-          <Text style={styles.summary}>{summary}</Text>
-
+          {/* Pas de ligne de résumé : le sélecteur compte déjà balades et photos, chaque
+              couverture donne sa distance. Le haut de l'écran reste à deux rangées. */}
           {contributions.length ? (
             <ContributionStatusStrip
               items={contributions}
@@ -320,6 +314,7 @@ export function FieldbookScreen() {
                 <NextWalkPrompt
                   todayCapture={todayCapture}
                   suggestion={nextPhoto}
+                  suggestionPlace={nextPhoto ? placeName(nextPhoto.station.id, nextPhoto.station.name) : undefined}
                   onOpenSuggestion={() => {
                     if (!nextPhoto) return;
                     router.push({ pathname: '/station/[id]', params: { id: nextPhoto.station.id } });
@@ -395,7 +390,6 @@ const styles = StyleSheet.create({
   emptyCopy: { ...Typography.body, marginTop: Spacing.two, maxWidth: 320, textAlign: 'center', color: Palette.inkSoft, fontFamily: Fonts.sans },
   emptyAction: { marginTop: Spacing.four, alignSelf: 'stretch' },
   list: { paddingHorizontal: Spacing.three, paddingTop: Spacing.one, paddingBottom: TabBarClearance, gap: Spacing.three },
-  summary: { ...Typography.body, color: Palette.inkSoft, fontFamily: Fonts.sans, fontWeight: '600' },
   filterHint: { ...Typography.caption, width: '100%', color: Palette.inkSoft, fontFamily: Fonts.sans },
   tileStatus: { position: 'absolute', top: Spacing.two, left: Spacing.two, maxWidth: '86%' },
   segment: {},

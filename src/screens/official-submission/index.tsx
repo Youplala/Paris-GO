@@ -835,6 +835,16 @@ export function OfficialSubmissionScreen() {
             <Text style={styles.errorTitle}>Un envoi a déjà été tenté</Text>
             <Text style={styles.errorText}>Sa confirmation n’a pas été reçue. Vérifiez auprès de l’Observatoire avant de renvoyer cette photo pour éviter un doublon.</Text>
             <PrimaryButton label="Revenir à Mes photos" onPress={() => router.back()} />
+            {/* Sans reçu, l'app ne peut pas trancher : l'utilisateur qui a vu sa contribution chez
+                l'Observatoire la marque reçue, sinon la photo resterait « à vérifier » pour toujours. */}
+            <Pressable accessibilityRole="button" onPress={() => Alert.alert(
+              'Votre photo est bien arrivée ?',
+              'Confirmez seulement si vous avez vu cette contribution chez l’Observatoire (message de confirmation ou e-mail). Elle passera « En attente de publication ».',
+              [{ text: 'Annuler', style: 'cancel' }, { text: 'Oui, elle est arrivée', onPress: () => {
+                if (captureId) void updateCaptureOfficialSubmission(captureId, 'confirmed').catch(() => undefined);
+                router.back();
+              } }],
+            )}><Text style={styles.summaryActionText}>Elle est bien arrivée</Text></Pressable>
             <Pressable accessibilityRole="button" onPress={() => Alert.alert(
               'Éviter un doublon',
               'Ne recommencez que si vous avez vérifié que l’Observatoire n’a pas reçu cette contribution.',

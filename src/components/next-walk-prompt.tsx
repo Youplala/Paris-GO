@@ -11,23 +11,26 @@ type NextWalkPromptProps = {
   /** La seule photo prise aujourd'hui : la balade du jour attend sa deuxième photo. */
   todayCapture?: SavedCapture;
   suggestion?: NextPhotoSuggestion;
+  /** Le nom lisible du lieu suggéré (rue, arrondissement), plutôt que son numéro de secteur. */
+  suggestionPlace?: string;
   onOpenSuggestion: () => void;
   /** Sans suggestion (aucune position connue), on choisit sur la carte. */
   onFindOnMap: () => void;
 };
 
-function suggestionLabel(suggestion: NextPhotoSuggestion | undefined) {
+function suggestionLabel(suggestion: NextPhotoSuggestion | undefined, place: string | undefined) {
   if (!suggestion) return 'Choisir sur la carte';
+  const name = place ?? `Secteur ${suggestion.station.name}`;
   const distance = formatWalkDistance(suggestion.distanceMeters);
-  return distance ? `Secteur ${suggestion.station.name} · à ${distance}` : `Secteur ${suggestion.station.name}, juste à côté`;
+  return distance ? `${name} · à ${distance}` : `${name}, juste à côté`;
 }
 
 /**
  * Une balade commence à deux photos. Tant qu'il en manque une, on montre ce qui existe déjà et
  * une carte « + » qui propose la photo de 1970 la plus proche à refaire.
  */
-export function NextWalkPrompt({ todayCapture, suggestion, onOpenSuggestion, onFindOnMap }: NextWalkPromptProps) {
-  const label = suggestionLabel(suggestion);
+export function NextWalkPrompt({ todayCapture, suggestion, suggestionPlace, onOpenSuggestion, onFindOnMap }: NextWalkPromptProps) {
+  const label = suggestionLabel(suggestion, suggestionPlace);
   const addCard = (
     <Pressable
       accessibilityRole="button"

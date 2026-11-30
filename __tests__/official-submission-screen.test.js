@@ -83,6 +83,21 @@ it('reprend le résultat incertain du Carnet avant de monter un nouveau formulai
   expect(renderer.root.findAllByType('mock-webview')).toHaveLength(0);
 });
 
+it('un dépôt incertain vu chez l’Observatoire peut être marqué reçu, après confirmation', async () => {
+  const { Alert } = require('react-native');
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  mockStored.current = 'uncertain';
+  await mount();
+  const arrived = renderer.root.findAll((node) => typeof node.props.onPress === 'function'
+    && node.findAllByType(Text).some((t) => t.props.children === 'Elle est bien arrivée'))[0];
+  await act(async () => arrived.props.onPress());
+  expect(mockPersist).not.toHaveBeenCalled();
+  await act(async () => alert.mock.calls[0][2].find((button) => button.text === 'Oui, elle est arrivée').onPress());
+  // Reçue sans identifiant public : « En attente de publication », sans suivi automatique.
+  expect(mockPersist).toHaveBeenCalledWith('capture-test', 'confirmed');
+  alert.mockRestore();
+});
+
 it('un délai de réponse ne réactive pas l’envoi et un reçu tardif peut toujours confirmer', async () => {
   await mount();
   await act(async () => { message({ type: 'submission-started', documentId: '0' }); });

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { awaitingActionLabel, awaitingActionReminder, capturePublicationStatus, contributionSummary, countPublicationStatuses, createPublicationMonitor, photosAwaitingAction, PUBLICATION_LABELS } from '../src/services/official-publication.ts';
+import { awaitingActionLabel, awaitingActionReminder, countAwaitingAction, capturePublicationStatus, contributionSummary, countPublicationStatuses, createPublicationMonitor, photosAwaitingAction, PUBLICATION_LABELS } from '../src/services/official-publication.ts';
 
 const capture = { id: 'local-1', simulated: false, officialSubmission: 'confirmed', officialSubmissionId: '1abc' };
 const photo = { id: '1abc', hasRecapture: true, recaptureImage: 'public.jpg' };
@@ -91,4 +91,18 @@ test('le rappel de l’accueil met le dépôt à vérifier en titre, les photos 
   assert.deepEqual(awaitingActionReminder({ draft: 2, uncertain: 1, received: 0, published: 0 }), { title: '1 dépôt à vérifier', detail: 'Et 2 photos à contribuer' });
   assert.deepEqual(awaitingActionReminder({ draft: 0, uncertain: 2, received: 0, published: 0 }), { title: '2 dépôts à vérifier', detail: 'Avant tout nouvel envoi' });
   assert.deepEqual(awaitingActionReminder({ draft: 1, uncertain: 0, received: 3, published: 0 }), { title: '1 photo à contribuer', detail: 'Les envoyer à l’Observatoire' });
+});
+
+test('la pastille oublie les photos à contribuer de plus d’une semaine, jamais les dépôts à vérifier', () => {
+  const now = Date.parse('2026-11-30T12:00:00Z');
+  const day = 24 * 60 * 60 * 1000;
+  const at = (days) => new Date(now - days * day).toISOString();
+  const captures = [
+    { simulated: false, createdAt: at(1) },
+    { simulated: false, createdAt: at(6.9) },
+    { simulated: false, createdAt: at(8) },
+    { simulated: false, createdAt: at(30), officialSubmission: 'uncertain' },
+    { simulated: true, createdAt: at(1) },
+  ];
+  assert.deepEqual(countAwaitingAction(captures, () => undefined, now), { draft: 2, uncertain: 1 });
 });
