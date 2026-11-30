@@ -69,3 +69,29 @@ test('le chemin jQuery → méthode native submit ne peut envoyer qu’une fois,
   listeners.submit({ target: form, preventDefault() { blocked = true; }, stopImmediatePropagation() {} });
   assert.equal(blocked, true);
 });
+
+test('checkAndSend ne soumet jamais le login caché avec le dépôt, quel que soit l’ordre des formulaires', () => {
+  for (const loginFirst of [true, false]) {
+    const login = '<form action="/login" hidden><input name="username"></form>';
+    const element = '<form name="element" action="/elements/add"><input name="element[name]"></form>';
+    const { document } = parseHTML(`<html><body>${loginFirst ? login + element : element + login}</body></html>`);
+    const sent = [];
+    const messages = [];
+    const window = {
+      HTMLFormElement: { prototype: { submit() { sent.push(this.getAttribute('action')); } } },
+      ReactNativeWebView: { postMessage: value => messages.push(JSON.parse(value)) },
+      addEventListener() {},
+    };
+    Function('window', 'document', buildOfficialSubmissionLifecycleScript('8'))(window, document);
+    // Même sélection que $("form").submit() dans checkAndSend du site actuel.
+    const checkAndSend = () => document.querySelectorAll('form').forEach(form => {
+      const event = new document.defaultView.Event('submit', { bubbles: true, cancelable: true });
+      form.dispatchEvent(event);
+      if (!event.defaultPrevented) window.HTMLFormElement.prototype.submit.call(form);
+    });
+    checkAndSend();
+    checkAndSend();
+    assert.deepEqual(sent, ['/elements/add']);
+    assert.deepEqual(messages, [{ type: 'submission-started', documentId: '8' }]);
+  }
+});

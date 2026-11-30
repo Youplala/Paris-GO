@@ -18,10 +18,12 @@ export function officialSubmissionCoordinate(input: {
   current?: Coordinate;
   station?: Coordinate;
   resumed: boolean;
+  imported?: boolean;
   /** Le carré de 1970 de la photo, quand le lieu n'a pas de point exact. */
   area?: CoordinateBounds;
 }) {
   if (input.saved) return input.saved;
+  if (input.imported) return undefined;
   // Une photo reprise depuis Mes photos ne doit pas être déplacée n'importe où : seulement dans son carré.
   if (input.resumed) {
     return input.station ?? (input.current && input.area && isInsideBounds(input.current, input.area) ? input.current : undefined);

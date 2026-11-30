@@ -3,7 +3,8 @@ import { File, FileMode } from 'expo-file-system';
 import { ImageManipulator, SaveFormat } from 'expo-image-manipulator';
 import * as ImagePicker from 'expo-image-picker';
 
-import { exifCoordinate, exifDateToIso, readJpegExif, type ExifCoordinate, type ExifSummary } from '@/utils/exif';
+import { exifCoordinate, exifDateToIso, readImageExif, type ExifCoordinate, type ExifSummary } from '@/utils/exif';
+import { stripJpegPrivateMetadata } from '@/utils/jpeg-privacy';
 
 export { exifDateToIso };
 
@@ -21,14 +22,17 @@ export type ImportedPhoto = {
 export const IMPORT_MAX_SIDE = 4096;
 export const IMPORTABLE_TYPES = ['image/jpeg', 'image/png', 'image/heic', 'image/heif', 'image/webp'];
 
-/** Les 256 premiers Ko suffisent : l'en-tête EXIF d'un JPEG est au début du fichier. */
-const EXIF_HEAD_BYTES = 256 * 1024;
-
 function readFileExif(uri: string): ExifSummary {
   try {
     const handle = new File(uri).open(FileMode.ReadOnly);
     try {
-      return readJpegExif(handle.readBytesSync(EXIF_HEAD_BYTES));
+      return readImageExif({
+        size: handle.size ?? 0,
+        read: (offset, length) => {
+          handle.offset = offset;
+          return handle.readBytesSync(length);
+        },
+      });
     } finally {
       handle.close();
     }
@@ -49,7 +53,8 @@ async function pick(source: ImportSource) {
     if (result.canceled || !result.assets[0]) return undefined;
     const asset = result.assets[0];
     const exif = asset.exif as Record<string, unknown> | null | undefined;
-    // Le sélecteur décrit la photo ; à défaut (position masquée par Android), on relit le fichier.
+    // Seulement les métadonnées de la copie fournie par le système : aucune permission ni
+    // recherche dans l'original Photos pour contourner une position masquée par l'OS.
     const fromFile = readFileExif(asset.uri);
     return {
       uri: asset.uri,
@@ -68,7 +73,7 @@ async function pick(source: ImportSource) {
 }
 
 /**
- * Ré-encode en JPEG : retire toutes les métadonnées du fichier gardé (la position n'est conservée
+ * Ré-encode en JPEG : retire les métadonnées privées du fichier gardé (la position n'est conservée
  * qu'à part, dans la fiche de la photo), convertit le HEIC et
  * réduit les très grandes images. C'est cette copie, et elle seule, que l'app garde.
  */
@@ -81,6 +86,8 @@ async function normalize(uri: string) {
         .renderAsync()
     : first;
   const saved = await image.saveAsync({ compress: 0.94, format: SaveFormat.JPEG });
+  const file = new File(saved.uri);
+  await file.write(stripJpegPrivateMetadata(await file.bytes()));
   return saved.uri;
 }
 

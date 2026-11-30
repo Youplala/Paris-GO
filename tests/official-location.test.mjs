@@ -9,6 +9,14 @@ test('le Carnet utilise le GPS de la photo, jamais la position actuelle après d
   assert.equal(officialSubmissionCoordinate({ current, resumed: true }), undefined);
 });
 
+test('un import sans GPS demande un repère manuel, même si le téléphone ou l’archive ont un point', () => {
+  const current = { latitude: 48.85, longitude: 2.35 };
+  const station = { latitude: 48.8481, longitude: 2.3716 };
+  for (const resumed of [false, true]) {
+    assert.equal(officialSubmissionCoordinate({ imported: true, current, station, resumed, area: [2, 48, 3, 49] }), undefined);
+  }
+});
+
 test('le GPS remplit aussi le repère officiel ; une réinjection ne répète pas le géocodage', () => {
   const coordinate = { latitude: 48.856614, longitude: 2.352222 };
   const lat = { value: String(coordinate.latitude) };

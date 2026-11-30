@@ -244,6 +244,7 @@ export function OfficialSubmissionScreen() {
     currentPreparation,
     referencePreparation,
     fixtureScenario,
+    imported,
   } = useLocalSearchParams<{
     id: string;
     frame?: string;
@@ -257,8 +258,11 @@ export function OfficialSubmissionScreen() {
     currentPreparation?: string;
     referencePreparation?: string;
     fixtureScenario?: string;
+    imported?: string;
   }>();
   const authorizationKey = JSON.stringify([id, uri, captureId]);
+  const [savedCaptureImported, setSavedCaptureImported] = useState(false);
+  const isImported = imported === '1' || savedCaptureImported;
   const [captureAuthorization, setCaptureAuthorization] = useState<{ key: string; uri?: string }>();
   const authorizationPending = captureAuthorization?.key !== authorizationKey;
   const authorizedCurrentUri = authorizationPending ? undefined : captureAuthorization?.uri;
@@ -271,10 +275,11 @@ export function OfficialSubmissionScreen() {
       ));
       if (authorized && captureId) {
         const capture = (await getSavedCaptures()).find((item) => item.id === captureId && item.imageUri === uri);
+        if (!cancelled) setSavedCaptureImported(capture?.imported === true);
         if (!cancelled && capture?.createdAt && Number.isFinite(Date.parse(capture.createdAt))) {
           setSavedCaptureDate(capture.createdAt);
         }
-        if (!cancelled && capture?.officialSubmission) {
+        if (!cancelled && !OFFICIAL_SUBMISSION_FIXTURE_ENABLED && capture?.officialSubmission) {
           submissionAttempted.current = true;
           setSubmissionStatus(capture.officialSubmission === 'confirmed' ? 'success' : 'uncertain');
           setPreviousAttempt(true);
@@ -361,8 +366,8 @@ export function OfficialSubmissionScreen() {
   const [guideVisible, setGuideVisible] = useState(false);
 
   useEffect(() => {
-    if (!isSimulated && !hasSavedCoordinate && !captureId) void locate();
-  }, [captureId, hasSavedCoordinate, isSimulated, locate]);
+    if (!isSimulated && !isImported && !hasSavedCoordinate && !captureId) void locate();
+  }, [captureId, hasSavedCoordinate, isImported, isSimulated, locate]);
 
   useEffect(() => {
     let active = true;
@@ -387,19 +392,20 @@ export function OfficialSubmissionScreen() {
       current: isPrecise ? coordinate : undefined,
       station: exactStationCoordinate,
       resumed: Boolean(captureId),
+      imported: isImported,
       area: detail?.approximate ? detail.bounds : undefined,
     });
     return {
-      address: detail && !detail.approximate ? detail.address : undefined,
+      address: !isImported && detail && !detail.approximate ? detail.address : undefined,
       captureDate: localIsoDate(savedCaptureDate),
-      city: 'Paris',
+      city: isImported ? '' : 'Paris',
       device: Device.modelName ?? Device.deviceName ?? 'Smartphone',
       latitude: submissionCoordinate?.latitude,
       longitude: submissionCoordinate?.longitude,
-      postalCode: postalCodeFrom(detail?.address, detail?.arrondissement),
+      postalCode: isImported ? undefined : postalCodeFrom(detail?.address, detail?.arrondissement),
       identity,
     };
-  }, [captureId, coordinate, detail, identity, isPrecise, latitude, longitude, savedCaptureDate]);
+  }, [captureId, coordinate, detail, identity, isImported, isPrecise, latitude, longitude, savedCaptureDate]);
   const compactFields = !showAllFields && !validationMessage;
   useEffect(() => {
     if (shouldInjectOfficialScripts(currentPageUrl.current, OFFICIAL_SUBMISSION_FIXTURE_ENABLED)) {
@@ -516,7 +522,7 @@ export function OfficialSubmissionScreen() {
       submissionAttempted.current = true;
       setSubmissionStatus('sending');
       setValidationMessage(undefined);
-      if (captureId) void updateCaptureOfficialSubmission(captureId, 'uncertain').catch(() => undefined);
+      if (captureId && !OFFICIAL_SUBMISSION_FIXTURE_ENABLED) void updateCaptureOfficialSubmission(captureId, 'uncertain').catch(() => undefined);
     }
     if (
       (message.type === 'files-ready' || message.type === 'files-error') &&
@@ -543,7 +549,7 @@ export function OfficialSubmissionScreen() {
     if (message.type === 'success') {
       if (!submissionAttempted.current && !OFFICIAL_SUBMISSION_FIXTURE_ENABLED) return;
       setSubmissionStatus('success');
-      if (captureId) {
+      if (captureId && !OFFICIAL_SUBMISSION_FIXTURE_ENABLED) {
         const contributionId = officialContributionId(currentPageUrl.current, OFFICIAL_SUBMISSION_FIXTURE_ENABLED);
         void (contributionId
           ? updateCaptureOfficialSubmission(captureId, 'confirmed', contributionId)
@@ -560,7 +566,7 @@ export function OfficialSubmissionScreen() {
     if (message.type === 'form-error') {
       submissionAttempted.current = false;
       setSubmissionStatus('editing');
-      if (captureId) void updateCaptureOfficialSubmission(captureId, undefined).catch(() => undefined);
+      if (captureId && !OFFICIAL_SUBMISSION_FIXTURE_ENABLED) void updateCaptureOfficialSubmission(captureId, undefined).catch(() => undefined);
       setValidationMessage(
         message.message || 'Le formulaire officiel signale un champ à vérifier.',
       );

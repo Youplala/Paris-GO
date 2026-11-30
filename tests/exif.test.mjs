@@ -63,3 +63,16 @@ test('comprend l’EXIF du sélecteur iOS (positif + référence) et Android (si
   assert.equal(exifCoordinate({ GPSLatitude: 120, GPSLongitude: 2 }), undefined);
   assert.equal(exifCoordinate({}), undefined);
 });
+
+test('ne convertit pas des métadonnées incomplètes, impossibles ou non finies en GPS', () => {
+  for (const latitude of [NaN, Infinity, 'NaN', '48/0,1/1,2/1', [48, 51], [48, 61, 0]]) {
+    assert.equal(exifCoordinate({ GPSLatitude: latitude, GPSLongitude: 2.35 }), undefined);
+  }
+  assert.deepEqual(exifCoordinate({ GPSLatitude: 0, GPSLongitude: -74 }), { latitude: 0, longitude: -74 });
+  assert.deepEqual(exifCoordinate({ GPSLatitude: [33, 54, 0], GPSLatitudeRef: 'S', GPSLongitude: [151, 12, 0], GPSLongitudeRef: 'W' }), { latitude: -33.9, longitude: -151.2 });
+  for (let length = 0; length < jpegWithExif().length - 4; length++) {
+    assert.equal(readJpegExif(jpegWithExif().subarray(0, length)).coordinate, undefined);
+  }
+  assert.equal(exifDateToIso('2024:02:31 14:03:22'), undefined);
+  assert.equal(exifDateToIso('2024:05:12 24:03:22'), undefined);
+});

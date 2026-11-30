@@ -17,6 +17,8 @@ export type SavedCapture = {
   /** Identifiant de la copie facultative dans Photos. */
   assetId?: string;
   simulated: boolean;
+  /** Origine conservée : un import sans GPS doit être localisé manuellement. */
+  imported?: boolean;
   roll?: number;
   pitch?: number;
   coordinate?: { latitude: number; longitude: number };
@@ -107,6 +109,7 @@ function normalize(raw: unknown): SavedCapture | undefined {
     imageUri: typeof capture.imageUri === 'string' && capture.imageUri ? capture.imageUri : undefined,
     assetId: typeof capture.assetId === 'string' ? capture.assetId : undefined,
     simulated: capture.simulated === true,
+    imported: capture.imported === true,
     roll: isFiniteNumber(capture.roll) ? capture.roll : undefined,
     pitch: isFiniteNumber(capture.pitch) ? capture.pitch : undefined,
     coordinate:

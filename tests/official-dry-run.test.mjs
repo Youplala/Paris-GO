@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
+import { buildOfficialSubmissionLifecycleScript } from '../src/services/official-submission-lifecycle.ts';
 
 import { parseHTML } from 'linkedom';
 
@@ -32,8 +33,20 @@ function page() {
   FakeXHR.prototype.send = function () { sent.push('xhr'); };
   window.XMLHttpRequest = FakeXHR;
   const context = vm.createContext({ window, document, setTimeout, Promise, String, Boolean, Array, Error, JSON });
-  return { window, document, messages, sent, run: () => vm.runInContext(buildOfficialDryRunScript(), context) };
+  return { window, document, messages, sent, run: () => vm.runInContext(buildOfficialDryRunScript(), context),
+    guard: () => vm.runInContext(buildOfficialSubmissionLifecycleScript('fixture'), context) };
 }
+
+test('dépôt à blanc et verrou ensemble : un seul rapport du dépôt, aucun envoi du login caché', () => {
+  const { window, document, messages, sent, run, guard } = page();
+  delete window.__parisGoSubmissionGuard;
+  document.body.insertAdjacentHTML('beforeend', '<form action="/login" hidden></form>');
+  run(); guard();
+  for (let i = 0; i < 2; i++) document.querySelectorAll('form').forEach(form => window.HTMLFormElement.prototype.submit.call(form));
+  assert.deepEqual(sent, []);
+  assert.equal(messages.filter(message => message.type === 'dry-run-blocked').length, 1);
+  assert.ok(messages.find(message => message.type === 'dry-run-blocked').report.fields.some(field => field.name === 'element[name]'));
+});
 
 test('form.submit() du site est intercepté et décrit, rien ne part', () => {
   const { window, document, messages, sent, run } = page();

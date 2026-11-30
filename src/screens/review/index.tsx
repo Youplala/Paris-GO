@@ -179,6 +179,7 @@ export function ReviewScreen() {
         frameIndex,
         imageUri: uri || undefined,
         simulated: isSimulated,
+        imported: isImported,
 
         coordinate: captureLocation
           ? { latitude: captureLocation.latitude, longitude: captureLocation.longitude }
@@ -211,6 +212,7 @@ export function ReviewScreen() {
         referenceUri: referenceUriOf(referenceImage) ?? '',
         uri: captureUri,
         simulated: isSimulated ? '1' : '0',
+        imported: isImported ? '1' : '0',
         currentSaved: saved && inLibrary ? '1' : '0',
         currentPreparation: currentPreparation ?? '',
         referencePreparation: referencePreparation ?? '',

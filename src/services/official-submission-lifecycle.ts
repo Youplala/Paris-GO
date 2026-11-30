@@ -55,6 +55,10 @@ export function buildOfficialSubmissionLifecycleScript(documentId: string) {
       const guard = { sending: false };
       window.__parisGoSubmissionGuard = guard;
       const isOfficialForm = (form) => form?.matches?.('form[name="element"], form#fixture-form');
+      // checkAndSend du site fait $("form").submit() : le login caché est sélectionné aussi.
+      // Seul le dépôt est autorisé dans ce document, y compris avant que son envoi commence.
+      const isOtherForm = (form) => !isOfficialForm(form)
+        && Boolean(document.querySelector?.('form[name="element"], form#fixture-form'));
       const send = (message) => window.ReactNativeWebView?.postMessage(JSON.stringify(message));
       const start = () => {
         if (guard.sending) return false;
@@ -65,11 +69,12 @@ export function buildOfficialSubmissionLifecycleScript(documentId: string) {
       const prototype = window.HTMLFormElement.prototype;
       const submit = prototype.submit;
       prototype.submit = function () {
+        if (isOtherForm(this)) return;
         if (isOfficialForm(this) && !start()) return;
         return submit.apply(this, arguments);
       };
       document.addEventListener('submit', (event) => {
-        if (isOfficialForm(event.target) && guard.sending) {
+        if (isOtherForm(event.target) || (isOfficialForm(event.target) && guard.sending)) {
           event.preventDefault();
           event.stopImmediatePropagation();
         }

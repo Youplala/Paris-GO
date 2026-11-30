@@ -5,6 +5,7 @@ import { OFFICIAL_SUBMISSION_FIXTURE_HTML } from '../src/services/official-submi
 
 const records = [];
 const events = [];
+const unexpectedWrites = [];
 const client = `
 const form = document.getElementById('fixture-form');
 const input = (name) => form.querySelector('[name="' + name + '"]');
@@ -90,7 +91,8 @@ window.checkAndSend = () => {
   }
   // Même nettoyage que le client tiers : le template vide n'est pas une pièce jointe.
   form.querySelectorAll('input[type=file]').forEach(control => { if (!control.files.length) control.remove(); });
-  form.submit(); // Vrai POST, exclusivement au serveur local ; traverse le verrou natif injecté.
+  // Même sélection trop large que checkAndSend officiel : le bridge doit bloquer /login.
+  document.querySelectorAll('form').forEach(candidate => candidate.submit());
 };
 form.addEventListener('submit', event => { event.preventDefault(); window.checkAndSend(); });
 setTimeout(report, 1500);
@@ -121,7 +123,7 @@ const server = createServer(async (request, response) => {
   response.setHeader('Content-Security-Policy', "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'self'");
   if (url.pathname === '/__stats') {
     response.setHeader('Content-Type', 'application/json');
-    response.end(JSON.stringify({ submissions: records, events })); return;
+    response.end(JSON.stringify({ submissions: records, events, unexpectedWrites })); return;
   }
   if (url.pathname === '/__events') {
     try { events.push(JSON.parse(url.searchParams.get('state'))); } catch {}
@@ -148,6 +150,9 @@ const server = createServer(async (request, response) => {
       response.end('<h1>Erreur 500 simulée localement</h1>'); return;
     }
     response.writeHead(303, { Location: `/map#/fiche/element/local-${records.length}` }); response.end(); return;
+  }
+  if (!['GET', 'HEAD'].includes(request.method)) {
+    unexpectedWrites.push({ method: request.method, path: url.pathname });
   }
   response.setHeader('Content-Type', 'text/html; charset=utf-8');
   if (url.pathname === '/map') {
