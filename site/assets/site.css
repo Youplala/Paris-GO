@@ -271,3 +271,20 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .link-btn:disabled { opacity: .6; cursor: default; }
 .compare img[hidden] { display: none; }
 @media (max-width: 900px) { .inline-shot:is(.viewfinder, .community-shot) { position: relative; } }
+
+.ghost { background: var(--paper); min-height: 44px; }
+.ghost.light { background: var(--paper); color: var(--ink); }
+.ghost.light:hover { background: var(--mist); }
+.slide-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.landing-viewer {
+  width: min(1120px, calc(100% - 24px)); height: min(850px, calc(100% - 24px)); max-width: none; max-height: none;
+  padding: 12px; border: 0; border-radius: 20px; background: var(--paper); color: var(--ink);
+  overflow: auto;
+}
+.landing-viewer[open] { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 9px; }
+.landing-viewer::backdrop { background: rgba(8, 17, 22, .82); }
+.landing-viewer-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.landing-viewer-head h2 { font-size: clamp(17px, 4vw, 26px); }
+.landing-viewer .compare { height: auto; min-height: 0; }
+.landing-viewer .compare img { object-fit: contain; }
+#landing-viewer-credit { margin: 0; color: var(--ink-soft); font: 500 13px/1.35 var(--display); }

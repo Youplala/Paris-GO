@@ -64,7 +64,10 @@
         <span class="postmark" aria-hidden="true"><span>Paris</span><b>1970</b><span>aujourd’hui</span></span>
         <figcaption>
           <span id="hero-caption" role="status">Chargement du comparatif…</span>
-          <button class="link-btn" id="hero-next" type="button" disabled>Une autre rue ↻</button>
+          <div class="slide-actions">
+            <button class="ghost small" id="hero-full" type="button" disabled>Agrandir</button>
+            <button class="ghost small" id="hero-next" type="button" disabled>Autre rue</button>
+          </div>
         </figcaption>
       </figure>
     </section>
@@ -220,6 +223,20 @@
     <p class="footer-meta">© 2026 Élie Brosset · Code sous licence MIT · Les photographies conservent les droits de leurs auteurs</p>
   </footer>
 
+  <dialog class="landing-viewer" id="landing-viewer" aria-labelledby="landing-viewer-title">
+    <div class="landing-viewer-head">
+      <h2 id="landing-viewer-title">1970 / aujourd’hui</h2>
+      <form method="dialog"><button class="ghost small" type="submit" autofocus>Fermer</button></form>
+    </div>
+    <div class="compare" id="landing-viewer-compare">
+      <img id="landing-viewer-before" alt="" decoding="async" draggable="false">
+      <div class="after"><img id="landing-viewer-after" alt="" decoding="async" draggable="false"></div>
+      <div class="handle" aria-hidden="true"><span></span></div>
+      <span class="tag tag-before">1970</span><span class="tag tag-after">Aujourd’hui</span>
+      <input class="range" id="landing-viewer-range" type="range" min="0" max="100" value="50" aria-label="Glisser pour comparer 1970 et aujourd’hui">
+    </div>
+    <p id="landing-viewer-credit"></p>
+  </dialog>
   <script src="assets/site.js" defer></script>
 </body>
 </html>

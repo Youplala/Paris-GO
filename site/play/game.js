@@ -20,6 +20,7 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
   const STYLE_URL = 'https://tiles.openfreemap.org/styles/positron';
 
   const $ = (id) => document.getElementById(id);
+  const maplibregl = window.maplibregl;
   const fmtInt = new Intl.NumberFormat('fr-FR');
   const fmtKm = new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 1 });
   const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -185,10 +186,10 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
 
   const PAINT = {
     background: { 'background-color': '#f4f1ec' },
-    water: { 'fill-color': '#c8d7dd' },
-    waterway: { 'line-color': '#c8d7dd' },
-    park: { 'fill-color': '#e2e6d6', 'fill-opacity': 1 },
-    landcover_wood: { 'fill-color': '#e2e6d6' },
+    water: { 'fill-color': '#b8cfd9' },
+    waterway: { 'line-color': '#b8cfd9' },
+    park: { 'fill-color': '#dce7d4', 'fill-opacity': 1 },
+    landcover_wood: { 'fill-color': '#dce7d4' },
     landuse_residential: { 'fill-color': '#efebe3' },
     building: { 'fill-color': '#e6dfd3', 'fill-outline-color': '#ddd5c8' },
     highway_minor: { 'line-color': '#fffdf9' },
@@ -275,13 +276,14 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
     const slot = $(slotId);
     if ($('map').parentElement !== slot) slot.appendChild($('map'));
     map.getCanvas().setAttribute('aria-label', slotId === 'slot-dock'
-      ? 'Plan de Paris. Déplacez le centre avec les flèches puis appuyez sur Entrée pour poser le repère.'
+      ? 'Plan de Paris. Flèches pour déplacer la carte, Entrée pour poser le repère, Espace pour valider.'
       : 'Plan de Paris avec les emplacements révélés.');
     requestAnimationFrame(() => map.resize());
   }
 
   // ---------- État ----------
   let allPhotos = [];
+  let lobbyPhoto;
   let photosById = new Map();
   let arrCounts = new Map();
   const game = {
@@ -314,7 +316,8 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
     document.querySelectorAll('[data-mode]').forEach((b) => b.setAttribute('aria-pressed', String(!!s.modes[b.dataset.mode])));
     $('arr-wrap').hidden = s.area !== 'quartier';
     $('arr-select').value = String(s.arr);
-    $('free-summary').textContent = describeSettings(s).join(' · ');
+    const active = describeSettings(s).filter((label) => label !== 'Sans chrono' && label !== 'Tout Paris');
+    $('free-summary').textContent = active.length ? active.join(' · ') : 'Tout Paris';
   }
   function describeSettings(s) {
     const chips = [s.timer ? s.timer + ' s par manche' : 'Sans chrono', s.area === 'quartier' ? arrLabel(s.arr) + ' arrondissement' : 'Tout Paris'];
@@ -353,7 +356,7 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
       $('daily-title').textContent = 'Partie en cours';
       $('daily-status').textContent = 'Reprendre à la manche ' + (saved.rounds.length + 1) + '/' + ROUNDS + ' →';
     } else {
-      $('daily-title').textContent = '5 photos, les mêmes pour tout le monde';
+      $('daily-title').textContent = '5 vues à retrouver';
       $('daily-status').textContent = 'Jouer →';
     }
 
@@ -375,7 +378,8 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
 
   /** Le slider de l'accueil : une vraie paire avant/après, qui se balance une fois pour inviter à glisser. */
   function showLobbyPair() {
-    const pair = shuffle(allPhotos)[0];
+    const pair = lobbyPhoto = shuffle(allPhotos)[0];
+    $('lob-full').disabled = false;
     const cmp = $('lobby-compare');
     showComparison(cmp, pair, 'lob-before', 'lob-after', 'lob-range');
     $('lob-caption').innerHTML = '<b>' + esc(capitalise(pair.place || 'Paris')) + '</b> · 1970 : ' + esc(pair.author1970) + ', BHVP · aujourd’hui : ' + esc(pair.author || 'anonyme') + ', Observatoire photo participatif';
@@ -451,6 +455,7 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
     game.blinkEnds = progress?.blinkEnds ?? null;
     document.body.classList.toggle('mono', mono);
     document.body.classList.toggle('nozoom', nozoom);
+    $('photo-viewport').tabIndex = nozoom ? -1 : 0;
 
     clearMap();
     setLabelsHidden(nolabels);
@@ -466,10 +471,6 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
     game.stripX = progress?.stripX ?? (0.14 + Math.random() * 0.48);
     $('now-strip').hidden = true;
     $('hint-text').hidden = true;
-    $('dock').classList.remove('open');
-    document.body.classList.remove('map-open');
-    $('dock-toggle').setAttribute('aria-expanded', 'false');
-    updateMapTabStops();
 
     const stage = $('stage');
     stage.classList.remove('loaded', 'blinked', 'photo-failed');
@@ -527,17 +528,21 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
     $('mode-label').focus({ preventScroll: true });
   }
   function setAction(label, enabled) {
-    const btn = $('action-btn');
-    btn.textContent = label;
-    btn.disabled = !enabled;
+    const button = $('action-btn');
+    const instruction = $('dock-instruction');
+    button.hidden = !enabled;
+    button.disabled = !enabled;
+    instruction.hidden = enabled;
+    if (instruction.textContent !== label) instruction.textContent = label;
   }
   function updateAction() {
-    const photoReady = $('stage').classList.contains('loaded');
-    if (matchMedia('(max-width: 820px)').matches && !$('dock').classList.contains('open') && !game.guess) setAction('Ouvrez le plan', false);
-    else if (!mapReady) setAction(mapFailed ? 'Carte indisponible' : 'Chargement du plan…', false);
-    else if (!photoReady) setAction($('stage').classList.contains('photo-failed') ? 'Photo indisponible' : 'Chargement de la photo…', false);
-    else if (game.guess) setAction('Valider ce point', true);
-    else setAction('Posez votre repère sur la carte', false);
+    const stage = $('stage');
+    if (!mapReady) setAction(mapFailed ? 'Plan indisponible' : 'Chargement du plan…', false);
+    else if (!stage.classList.contains('loaded')) {
+      setAction(stage.classList.contains('photo-failed') ? 'Photo indisponible' : 'Chargement de la photo…', false);
+    } else {
+      setAction('Posez votre repère', !!game.guess);
+    }
   }
   function placeGuess(lngLat) {
     if (document.body.dataset.state !== 'guess' || !mapReady || !$('stage').classList.contains('loaded')) return;
@@ -581,7 +586,7 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
       game.hint = true;
       button.hidden = true;
       status.hidden = false;
-      status.textContent = 'Indice affiché · 500 points déduits de cette manche.';
+      status.textContent = 'Indice utilisé · −500 pts';
       layoutStrip();
       strip.hidden = false;
       strip.classList.add('wipe');
@@ -619,17 +624,12 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
   }
 
   function renderHud() {
-    const dots = $('hud-dots');
-    dots.innerHTML = '';
-    for (let i = 0; i < ROUNDS; i++) {
-      const li = document.createElement('li');
-      const r = game.rounds[i];
-      if (r) li.className = 't' + tier(r);
-      else if (i === game.index) li.className = 'now';
-      dots.appendChild(li);
-    }
     $('hud-round').textContent = Math.min(game.index + 1, ROUNDS) + '/' + ROUNDS;
     $('hud-score').textContent = fmtInt.format(total());
+    [...$('progress-marks').children].forEach((mark, index) => {
+      const round = game.rounds[index];
+      mark.className = round ? 't' + tier(round) : index === game.index ? 'now' : '';
+    });
   }
 
   // ---------- Chrono et mode Éclair ----------
@@ -703,14 +703,16 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
     reveal(photo, round);
   }
   function reveal(photo, round) {
-    document.body.classList.remove('map-open');
     setState('reveal');
+    renderHud();
     setLabelsHidden(false);
     mountMap('slot-result');
     const truth = { lat: photo.lat, lon: photo.lon };
     clearMap();
     $('slot-result').hidden = !!photo.unavailable;
     $('res-links').hidden = !!photo.unavailable;
+    $('res-links').open = false;
+    $('res-full').hidden = !!photo.unavailable;
     if (!photo.unavailable) {
       if (round.guess) {
         setLines([[round.guess, truth]]);
@@ -724,17 +726,14 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
 
     $('res-kicker').textContent = 'Manche ' + (game.index + 1) + ' / ' + ROUNDS + (photo.arr ? ' · ' + arrLabel(photo.arr) + ' arrondissement' : '');
     $('res-place').textContent = photo.unavailable ? 'Photo retirée' : capitalise(photo.place || 'Paris');
-    let headline;
-    if (round.reason === 'photo') headline = 'Photo indisponible · manche passée.';
-    else if (round.d == null) headline = 'Temps écoulé&nbsp;: aucun repère posé.';
-    else if (round.d <= PERFECT_RADIUS) headline = 'Dans le mille&nbsp;: <b>' + formatDistance(round.d) + '</b>&nbsp;!';
-    else headline = 'Vous étiez à <b>' + formatDistance(round.d) + '</b> du point de vue.';
-    $('res-headline').innerHTML = headline;
+    const headline = $('res-headline');
+    headline.hidden = round.d != null;
+    headline.textContent = round.reason === 'photo' ? 'Photo indisponible · manche passée.' : 'Temps écoulé · aucun repère posé.';
     fillGoMenu($('res-go'), photo);
     $('res-fiche').href = FICHE_URL + encodeURIComponent(photo.id);
 
     const compare = $('compare');
-    compare.hidden = !!photo.unavailable;
+    $('result-photo').hidden = !!photo.unavailable;
     $('res-credits').hidden = !!photo.unavailable;
     if (!photo.unavailable) {
       showComparison(compare, photo, 'cmp-before', 'cmp-after', 'range');
@@ -857,10 +856,11 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
       if (p.unavailable) li.innerHTML = content + '<small>Photo retirée</small></div>';
       else {
         const url = esc(imageUrl(p.before, 300));
-        li.innerHTML = '<img alt="" loading="lazy" src="' + url + '">' + content + '<small>' + formatDistance(r.d) + ' · ' + esc(capitalise(p.place || 'Paris')) + '</small>'
-          + '<details class="go-menu small"><summary>Y aller</summary><div class="go-list"></div></details></div>';
+        const place = esc(capitalise(p.place || 'Paris'));
+        li.innerHTML = '<button class="recap-photo" type="button" aria-label="Comparer les photos de ' + place + '"><img alt="" loading="lazy" src="' + url + '">' + content
+          + '<small>' + place + '</small></div></button>';
         li.querySelector('img').onerror = (e) => { e.currentTarget.hidden = true; };
-        fillGoMenu(li.querySelector('.go-menu'), p);
+        li.querySelector('button').addEventListener('click', () => openViewer(p, 50));
       }
       list.appendChild(li);
     });
@@ -953,7 +953,7 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
   function zoomAt(clientX, clientY, factor) {
     if (game.settings && game.settings.modes.nozoom) return;
     const wrap = $('photo-wrap');
-    const stageBox = $('stage').getBoundingClientRect();
+    const stageBox = $('photo-viewport').getBoundingClientRect();
     const cx = clientX - stageBox.left - wrap.offsetLeft;
     const cy = clientY - stageBox.top - wrap.offsetTop;
     const u = (cx - zoom.x) / zoom.s;
@@ -965,30 +965,39 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
     applyZoom();
   }
   function zoomCenter(factor) {
-    const stageBox = $('stage').getBoundingClientRect();
+    const stageBox = $('photo-viewport').getBoundingClientRect();
     zoomAt(stageBox.left + $('photo-wrap').offsetLeft + $('photo-wrap').clientWidth / 2, stageBox.top + $('photo-wrap').offsetTop + $('photo-wrap').clientHeight / 2, factor);
   }
   const stage = $('stage');
-  stage.addEventListener('wheel', (e) => {
+  const photoViewport = $('photo-viewport');
+  photoViewport.addEventListener('keydown', (event) => {
+    const shift = { ArrowLeft: [48, 0], ArrowRight: [-48, 0], ArrowUp: [0, 48], ArrowDown: [0, -48] }[event.key];
+    if (!shift || zoom.s <= 1) return;
+    event.preventDefault();
+    zoom.x += shift[0];
+    zoom.y += shift[1];
+    applyZoom();
+  });
+  photoViewport.addEventListener('wheel', (e) => {
     if (document.body.dataset.state !== 'guess' || game.settings.modes.nozoom || e.ctrlKey) return;
     e.preventDefault();
     zoomAt(e.clientX, e.clientY, Math.exp(-e.deltaY * 0.0022));
   }, { passive: false });
-  stage.addEventListener('dblclick', (e) => {
+  photoViewport.addEventListener('dblclick', (e) => {
     if (e.target.closest('button') || game.settings.modes.nozoom) return;
     if (zoom.s > 1.01) resetZoom();
     else zoomAt(e.clientX, e.clientY, 2.5);
   });
-  stage.addEventListener('pointerdown', (e) => {
+  photoViewport.addEventListener('pointerdown', (e) => {
     if (e.target.closest('button') || game.settings.modes.nozoom) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    stage.setPointerCapture(e.pointerId);
+    photoViewport.setPointerCapture(e.pointerId);
     if (pointers.size === 2) {
       const [a, b] = [...pointers.values()];
       pinch = { d: Math.hypot(a.x - b.x, a.y - b.y) };
     }
   });
-  stage.addEventListener('pointermove', (e) => {
+  photoViewport.addEventListener('pointermove', (e) => {
     const prev = pointers.get(e.pointerId);
     if (!prev) return;
     const cur = { x: e.clientX, y: e.clientY };
@@ -1010,36 +1019,56 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
     if (pointers.size < 2) pinch = null;
     if (!pointers.size) stage.classList.remove('dragging');
   };
-  stage.addEventListener('pointerup', endPointer);
-  stage.addEventListener('pointercancel', endPointer);
-  stage.addEventListener('lostpointercapture', endPointer);
+  photoViewport.addEventListener('pointerup', endPointer);
+  photoViewport.addEventListener('pointercancel', endPointer);
+  photoViewport.addEventListener('lostpointercapture', endPointer);
   window.addEventListener('resize', () => { applyZoom(); layoutMount(); if (game.hint) layoutStrip(); });
 
   // ---------- Comparateur ----------
   function showComparison(root, photo, beforeId, afterId, rangeId) {
-    let loaded = 0;
-    root.classList.remove('compare-failed');
+    const loaded = new Set();
+    let settled = 0;
+    root.classList.remove('compare-failed', 'compare-only-after', 'compare-only-before');
     root.classList.add('compare-loading');
-    $(rangeId).disabled = true;
+    const range = $(rangeId);
+    range.disabled = true;
     const status = root.querySelector('.compare-status');
     status.textContent = 'Chargement des photos…';
     for (const [id, key, label] of [[beforeId, 'before', 'En 1970'], [afterId, 'after', 'Aujourd’hui']]) {
       const img = $(id);
+      clearTimeout(img.photoTimer);
       img.hidden = false;
       img.alt = label + ' : ' + photo.place;
-      img.onload = () => {
-        if (++loaded !== 2) return;
+      const settle = (ready) => {
+        clearTimeout(img.photoTimer);
+        img.onload = null;
+        img.onerror = null;
+        if (ready) loaded.add(key);
+        else img.hidden = true;
+        if (++settled !== 2) return;
         root.classList.remove('compare-loading');
-        $(rangeId).disabled = false;
-      };
-      img.onerror = () => {
-        img.hidden = true;
-        root.classList.remove('compare-loading');
+        range.disabled = loaded.size !== 2;
+        if (loaded.size === 2) return;
         root.classList.add('compare-failed');
-        status.textContent = 'Le comparatif est incomplet. Une photo est indisponible.';
+        if (loaded.size === 1) root.classList.add(loaded.has('before') ? 'compare-only-before' : 'compare-only-after');
+        status.textContent = loaded.size ? 'Une photo est indisponible.' : 'Photos indisponibles pour le moment.';
       };
+      img.photoTimer = setTimeout(() => settle(false), 12000);
+      img.onload = () => settle(true);
+      img.onerror = () => settle(false);
       img.src = imageUrl(photo[key], photoWidth());
     }
+  }
+  function openViewer(photo, split) {
+    if (!photo || photo.unavailable) return;
+    const viewer = $('viewer');
+    const compare = $('viewer-compare');
+    $('viewer-title').textContent = capitalise(photo.place || 'Paris');
+    $('viewer-credit').textContent = '1970 · ' + photo.author1970 + ', BHVP · Aujourd’hui · ' + (photo.author || 'Contributeur anonyme') + ', Observatoire photo participatif';
+    $('viewer-range').value = split;
+    compare.style.setProperty('--split', split + '%');
+    showComparison(compare, photo, 'viewer-before', 'viewer-after', 'viewer-range');
+    if (!viewer.open) viewer.showModal();
   }
   let sweepId = 0;
   function setSplit(v) {
@@ -1085,37 +1114,22 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
   $('range').addEventListener('input', (e) => { cancelAnimationFrame(sweepId); setSplit(+e.target.value); });
   $('home-btn').addEventListener('click', () => { history.replaceState(null, '', location.pathname); openLobby(); });
 
-  const dock = $('dock');
-  const narrow = matchMedia('(max-width: 820px)');
-  function updateMapTabStops() {
-    $('slot-dock').inert = narrow.matches && !dock.classList.contains('open');
-  }
-  narrow.addEventListener('change', updateMapTabStops);
   $('photo-retry').addEventListener('click', () => {
     startRound({ guess: game.guess, hint: game.hint, stripX: game.stripX, deadline: game.deadline, blinkEnds: game.blinkEnds });
   });
   $('photo-skip').addEventListener('click', () => recordRound('photo'));
   $('resume-btn').addEventListener('click', resumeFree);
-  $('dock-grow').addEventListener('click', () => {
-    dock.classList.remove('size-0');
-    dock.classList.add('size-2');
+  $('dock-grow').addEventListener('click', (event) => {
+    const wide = $('game').classList.toggle('map-wide');
+    event.currentTarget.setAttribute('aria-pressed', String(wide));
+    event.currentTarget.textContent = wide ? 'Réduire le plan' : 'Agrandir le plan';
+    map.resize();
+    layoutMount();
+    if (game.hint) layoutStrip();
   });
-  $('dock-shrink').addEventListener('click', () => {
-    if (dock.classList.contains('size-2')) dock.classList.remove('size-2');
-    else dock.classList.add('size-0');
-  });
-  $('dock-pin').addEventListener('click', (e) => {
-    const on = dock.classList.toggle('pinned');
-    e.currentTarget.setAttribute('aria-pressed', String(on));
-  });
-  $('dock-toggle').addEventListener('click', (e) => {
-    const open = dock.classList.toggle('open');
-    document.body.classList.toggle('map-open', open);
-    e.currentTarget.setAttribute('aria-expanded', String(open));
-    updateMapTabStops();
-    if (open) map.resize();
-    updateAction();
-  });
+  $('lob-full').addEventListener('click', () => openViewer(lobbyPhoto, $('lob-range').value));
+  $('res-full').addEventListener('click', () => openViewer(current(), $('range').value));
+  $('viewer-range').addEventListener('input', (e) => $('viewer-compare').style.setProperty('--split', e.target.value + '%'));
 
   document.querySelectorAll('[role="radiogroup"]').forEach((group) => group.addEventListener('keydown', (event) => {
     const direction = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
@@ -1163,11 +1177,16 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
   $('again-btn').addEventListener('click', () => { history.replaceState(null, '', location.pathname); openLobby(); });
 
   document.addEventListener('keydown', (e) => {
-    if (e.defaultPrevented || e.repeat) return;
+    if (e.defaultPrevented || e.repeat || $('viewer').open) return;
     const state = document.body.dataset.state;
-    if (state === 'guess' && e.key === 'Enter' && e.target === map.getCanvas()) {
-      e.preventDefault();
-      placeGuess(map.getCenter());
+    if (state === 'guess' && e.target === map.getCanvas()) {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        placeGuess(map.getCenter());
+      } else if (e.key === ' ' && game.guess) {
+        e.preventDefault();
+        validate(false);
+      }
       return;
     }
     if (e.target.closest('input, select, textarea, button, a, summary, .maplibregl-canvas')) return;

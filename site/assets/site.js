@@ -74,6 +74,7 @@
   // ---------- Hero ----------
   const heroSet = bindCompare($('hero-compare'), $('hero-range'));
   let heroQueue = [];
+  let heroPhoto;
   function loadPhoto(id, src, alt) {
     const image = $(id);
     image.hidden = true;
@@ -98,12 +99,13 @@
   }
   async function showHero() {
     if (!heroQueue.length) heroQueue = shuffle(data.pairs);
-    const p = heroQueue.pop();
+    const p = heroPhoto = heroQueue.pop();
     const range = $('hero-range');
     const next = $('hero-next');
     const caption = $('hero-caption');
     range.disabled = true;
     next.disabled = true;
+    $('hero-full').disabled = true;
     caption.textContent = 'Chargement du comparatif…';
     const [before, after] = await Promise.all([
       loadPhoto('hero-before', img(p.before, width()), 'En 1970 : ' + p.place),
@@ -117,9 +119,22 @@
     }
     caption.innerHTML = '<b>' + esc(capitalise(p.place || 'Paris')) + '</b><br>' + credit(p);
     range.disabled = false;
+    $('hero-full').disabled = false;
     wiggle($('hero-compare'), heroSet);
   }
   $('hero-next').addEventListener('click', showHero);
+  const viewerSplit = bindCompare($('landing-viewer-compare'), $('landing-viewer-range'));
+  $('hero-full').addEventListener('click', () => {
+    const viewer = $('landing-viewer');
+    $('landing-viewer-title').textContent = capitalise(heroPhoto.place || 'Paris');
+    $('landing-viewer-credit').innerHTML = credit(heroPhoto);
+    $('landing-viewer-before').src = $('hero-before').src;
+    $('landing-viewer-before').alt = $('hero-before').alt;
+    $('landing-viewer-after').src = $('hero-after').src;
+    $('landing-viewer-after').alt = $('hero-after').alt;
+    viewerSplit(+$('hero-range').value);
+    viewer.showModal();
+  });
 
   // ---------- Grille ----------
   function drawGrid() {
