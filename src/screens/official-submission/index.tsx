@@ -484,8 +484,8 @@ export function OfficialSubmissionScreen() {
     if (!message) return;
     if (receiptPage && message.type !== 'success') return;
     if (OFFICIAL_SUBMISSION_DRY_RUN) {
-      // Rien ne part : la photo ne doit pas passer « à vérifier ».
-      if (message.type === 'submission-started') return;
+      // Rien ne part : la photo ne doit passer ni « à vérifier » ni « en attente ».
+      if (message.type === 'submission-started' || message.type === 'success') return;
       if (message.type === 'dry-run-blocked') {
         showDryRunReport(message.report);
         return;

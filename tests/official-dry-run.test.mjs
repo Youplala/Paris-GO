@@ -82,5 +82,5 @@ test('le dépôt à blanc ne s’allume qu’en développement, par variable exp
   assert.match(source, /__DEV__ && process\.env\.EXPO_PUBLIC_OFFICIAL_SUBMISSION_DRY_RUN === '1'/);
   const screen = await readFile(new URL('../src/screens/official-submission/index.tsx', import.meta.url), 'utf8');
   assert.match(screen, /navigationType === 'formsubmit'\) return false/);
-  assert.match(screen, /if \(message\.type === 'submission-started'\) return;/);
+  assert.match(screen, /if \(message\.type === 'submission-started' \|\| message\.type === 'success'\) return;/);
 });
