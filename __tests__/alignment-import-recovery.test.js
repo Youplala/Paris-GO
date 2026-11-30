@@ -6,6 +6,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 let mockParams;
 const mockRouter = { back: jest.fn(), replace: jest.fn(), setParams: jest.fn(), canGoBack: () => false };
 const mockStart = jest.fn(async () => {});
+const mockDismissRecovery = jest.fn(async () => {});
 const mockState = { phase: 'idle' };
 jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
 jest.mock('react-native-reanimated', () => require('react-native-reanimated/mock'));
@@ -13,7 +14,9 @@ jest.mock('expo-device', () => ({ isDevice: false }));
 jest.mock('expo-camera', () => ({ CameraView: () => null, useCameraPermissions: () => [null, jest.fn(), jest.fn()] }));
 jest.mock('expo-router', () => ({ useRouter: () => mockRouter, useLocalSearchParams: () => mockParams }));
 jest.mock('expo-router/react-navigation', () => ({ useIsFocused: () => true }));
-jest.mock('@/services/photo-import-session', () => ({ photoImportSession: { start: (...args) => mockStart(...args) } }));
+jest.mock('@/services/photo-import-session', () => ({ photoImportSession: {
+  start: (...args) => mockStart(...args), dismissRecovery: () => mockDismissRecovery(),
+} }));
 jest.mock('@/hooks/use-photo-import-session', () => ({ usePhotoImportSession: () => mockState }));
 jest.mock('@/hooks/use-station-detail', () => ({ useStationDetail: () => ({ detail: {
   name: 'Mission synthétique', kind: 'observatoire', images: [{ uri: 'https://example.test/archive.jpg' }],
@@ -39,6 +42,7 @@ it('montre le contexte perdu sans réouverture puis lance seulement au réessai 
   expect(texts().some(text => text.includes('sélection n’a pas pu être récupérée'))).toBe(true);
   expect(texts().some(text => text.includes('Mission synthétique'))).toBe(true);
   expect(mockStart).not.toHaveBeenCalled();
+  expect(mockDismissRecovery).not.toHaveBeenCalled();
   await act(async () => button('Réessayer l’import').props.onPress());
   expect(mockStart).toHaveBeenCalledTimes(1);
   expect(mockStart).toHaveBeenCalledWith('files', { stationId: '13n', frameIndex: 0, referenceUri: 'https://example.test/archive.jpg' });
@@ -50,10 +54,24 @@ it('continuer sans importer et fermer restent possibles sans nouvelle sélection
   await act(async () => button('Continuer sans importer').props.onPress());
   expect(button('Réessayer l’import')).toBeUndefined();
   expect(mockStart).not.toHaveBeenCalled();
+  expect(mockDismissRecovery).toHaveBeenCalledTimes(1);
   const close = renderer.root.findAll(node => node.props.accessibilityLabel === 'Fermer le viseur'
     && typeof node.props.onPress === 'function')[0];
   await act(async () => close.props.onPress());
   expect(mockRouter.replace).toHaveBeenCalledWith('/');
+});
+
+it('Retour depuis la reprise abandonne l’intention puis rend la navigation disponible', async () => {
+  let back;
+  jest.spyOn(BackHandler, 'addEventListener').mockImplementation((event, callback) => {
+    back = callback;
+    return { remove: jest.fn() };
+  });
+  await open();
+  await act(async () => { expect(back()).toBe(true); });
+  expect(mockDismissRecovery).toHaveBeenCalledTimes(1);
+  expect(mockRouter.replace).toHaveBeenCalledWith('/');
+  expect(mockStart).not.toHaveBeenCalled();
 });
 
 it('Retour ne termine pas le viseur pendant le lancement du sélecteur', async () => {
