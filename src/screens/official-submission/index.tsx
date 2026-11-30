@@ -74,6 +74,12 @@ import {
   shouldInjectOfficialScripts,
 } from '@/services/official-navigation';
 import { OFFICIAL_SUBMISSION_FIXTURE_HTML, OFFICIAL_FIXTURE_UPLOAD_FILES } from '@/services/official-submission-fixture';
+import {
+  buildOfficialDryRunScript,
+  describeDryRunReport,
+  OFFICIAL_SUBMISSION_DRY_RUN,
+  type DryRunReport,
+} from '@/services/official-dry-run';
 import { getSavedCaptures, isSavedCaptureAuthorized, updateCapturePreparation, updateCaptureOfficialSubmission } from '@/services/fieldbook';
 import { buildOfficialFormSessionScript, buildOfficialReceiptScript, buildOfficialSubmissionLifecycleScript } from '@/services/official-submission-lifecycle';
 import { buildOfficialLocationScript, officialSubmissionCoordinate } from '@/services/official-location';
@@ -87,6 +93,7 @@ import {
   type PreparedImages,
 } from '@/services/official-submission';
 
+const DRY_RUN_SCRIPT = OFFICIAL_SUBMISSION_DRY_RUN ? buildOfficialDryRunScript() : '';
 const LOCAL_FIXTURE_SERVER = OFFICIAL_SUBMISSION_FIXTURE_ENABLED
   && process.env.EXPO_PUBLIC_OFFICIAL_SUBMISSION_FIXTURE_SERVER === '1';
 if (LOCAL_FIXTURE_SERVER) {
@@ -455,6 +462,18 @@ export function OfficialSubmissionScreen() {
     setWebKey((key) => key + 1);
   };
 
+  // Dépôt à blanc : un seul compte rendu par tentative (le submit et form.submit() se suivent).
+  const lastDryRunAt = useRef(0);
+  const showDryRunReport = (report: DryRunReport) => {
+    const now = Date.now();
+    if (now - lastDryRunAt.current < 1500) return;
+    lastDryRunAt.current = now;
+    // Le verrou anti-doublon du site reste levé : on peut corriger et réessayer.
+    webViewRef.current?.injectJavaScript('window.__parisGoSubmissionGuard && (window.__parisGoSubmissionGuard.sending = false); true;');
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    Alert.alert('Dépôt à blanc : envoi intercepté', describeDryRunReport(report));
+  };
+
   const onMessage = (event: WebViewMessageEvent) => {
     const pageKind = officialPageKind(currentPageUrl.current, OFFICIAL_SUBMISSION_FIXTURE_ENABLED);
     const receiptPage = pageKind === 'receipt' || pageKind === 'success';
@@ -464,6 +483,14 @@ export function OfficialSubmissionScreen() {
     const message = parseOfficialBridgeMessage(event.nativeEvent.data);
     if (!message) return;
     if (receiptPage && message.type !== 'success') return;
+    if (OFFICIAL_SUBMISSION_DRY_RUN) {
+      // Rien ne part : la photo ne doit pas passer « à vérifier ».
+      if (message.type === 'submission-started') return;
+      if (message.type === 'dry-run-blocked') {
+        showDryRunReport(message.report);
+        return;
+      }
+    }
     if (message.type === 'submission-started') {
       if (message.documentId !== String(documentGenerationRef.current)) return;
       submissionAttempted.current = true;
@@ -625,7 +652,9 @@ export function OfficialSubmissionScreen() {
     void prepareImages(request);
   }, [authorizationPending, id, isSimulated, prepareImages, trustedReferenceUri, uri]);
 
-  const allowNavigation = (request: { url: string; isTopFrame?: boolean }) => {
+  const allowNavigation = (request: { url: string; isTopFrame?: boolean; navigationType?: string }) => {
+    // Filet natif du dépôt à blanc (iOS) : aucune soumission de formulaire ne quitte la page.
+    if (OFFICIAL_SUBMISSION_DRY_RUN && request.navigationType === 'formsubmit') return false;
     const allowed = isAllowedOfficialNavigation(request.url, OFFICIAL_SUBMISSION_FIXTURE_ENABLED)
       && (!['receipt', 'success'].includes(officialPageKind(request.url, OFFICIAL_SUBMISSION_FIXTURE_ENABLED)) || submissionAttempted.current);
     if (!allowed && request.isTopFrame !== false) {
@@ -659,7 +688,9 @@ export function OfficialSubmissionScreen() {
           </Pressable>
           <View style={styles.headerCopy}>
             <Text style={styles.headerKicker}>
-              {OFFICIAL_SUBMISSION_FIXTURE_ENABLED ? 'Test local' : 'Observatoire de Paris'}
+              {OFFICIAL_SUBMISSION_DRY_RUN
+                ? 'Test à blanc · rien n’est envoyé'
+                : OFFICIAL_SUBMISSION_FIXTURE_ENABLED ? 'Test local' : 'Observatoire de Paris'}
             </Text>
             <Text style={styles.headerTitle}>Envoyer ma photo</Text>
           </View>
@@ -904,7 +935,9 @@ export function OfficialSubmissionScreen() {
                 setPrefilledCount(0);
                 setAttachedFileCount(0);
               }}
+              injectedJavaScriptBeforeContentLoaded={OFFICIAL_SUBMISSION_DRY_RUN ? DRY_RUN_SCRIPT : undefined}
               onLoadEnd={(event) => {
+                if (OFFICIAL_SUBMISSION_DRY_RUN) webViewRef.current?.injectJavaScript(DRY_RUN_SCRIPT);
                 currentPageUrl.current = event.nativeEvent.url;
                 setLoading(false);
                 if (['receipt', 'success'].includes(officialPageKind(event.nativeEvent.url, OFFICIAL_SUBMISSION_FIXTURE_ENABLED)) && submissionAttempted.current) {

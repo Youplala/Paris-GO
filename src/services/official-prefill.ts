@@ -1,3 +1,4 @@
+import type { DryRunReport } from './official-dry-run';
 export type OfficialPrefill = {
   address?: string;
   captureDate: string;
@@ -33,7 +34,8 @@ export type OfficialBridgeMessage =
   | { type: 'success'; message?: string }
   | { type: 'submission-started'; documentId: string }
   | { type: 'form-error'; message?: string }
-  | { type: 'contract-error'; fields: string[]; message: string };
+  | { type: 'contract-error'; fields: string[]; message: string }
+  | { type: 'dry-run-blocked'; report: DryRunReport };
 
 export function parseOfficialBridgeMessage(value: string): OfficialBridgeMessage | undefined {
   try {
@@ -44,7 +46,8 @@ export function parseOfficialBridgeMessage(value: string): OfficialBridgeMessage
       parsed.type === 'success' ||
       (parsed.type === 'submission-started' && typeof parsed.documentId === 'string') ||
       parsed.type === 'form-error' ||
-      parsed.type === 'contract-error'
+      parsed.type === 'contract-error' ||
+      (parsed.type === 'dry-run-blocked' && typeof parsed.report === 'object' && parsed.report !== null)
     ) {
       return parsed as OfficialBridgeMessage;
     }
