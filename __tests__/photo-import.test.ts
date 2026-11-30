@@ -3,6 +3,12 @@ import * as ImagePicker from 'expo-image-picker';
 
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }));
+jest.mock('expo-file-system', () => ({
+  FileMode: { ReadOnly: 'r' },
+  File: jest.fn().mockImplementation(() => ({
+    open: () => ({ readBytesSync: () => new Uint8Array([1, 2, 3]), close: () => undefined }),
+  })),
+}));
 jest.mock('expo-image-manipulator', () => {
   const rendered = (width: number, height: number) => ({
     width,
@@ -46,21 +52,26 @@ describe('importPhoto', () => {
     await expect(importPhoto('library')).resolves.toBeUndefined();
   });
 
-  it('ré-encode la photo choisie et ne garde que sa date', async () => {
+  it('ré-encode la photo choisie et garde sa date et son lieu de prise de vue', async () => {
     library.mockResolvedValue({
       canceled: false,
-      assets: [{ uri: 'file:///picker/a.heic', exif: { DateTimeOriginal: '2024:05:12 14:03:22', GPSLatitude: 48.85 } }],
+      assets: [{ uri: 'file:///picker/a.heic', exif: { DateTimeOriginal: '2024:05:12 14:03:22', GPSLatitude: 48.85, GPSLatitudeRef: 'N', GPSLongitude: 2.35, GPSLongitudeRef: 'E', Make: 'Apple' } }],
     });
     const photo = await importPhoto('library');
     expect(library).toHaveBeenCalledWith(expect.objectContaining({ mediaTypes: ['images'], allowsMultipleSelection: false }));
-    expect(photo).toEqual({ uri: 'file:///cache/import-3000x4000.jpg', takenAt: new Date(2024, 4, 12, 14, 3, 22).toISOString() });
-    expect(JSON.stringify(photo)).not.toContain('48.85');
+    expect(photo).toEqual({
+      uri: 'file:///cache/import-3000x4000.jpg',
+      takenAt: new Date(2024, 4, 12, 14, 3, 22).toISOString(),
+      coordinate: { latitude: 48.85, longitude: 2.35 },
+    });
+    // Rien d'autre des métadonnées n'est gardé.
+    expect(JSON.stringify(photo)).not.toContain('Apple');
   });
 
   it('réduit une très grande image venue des fichiers', async () => {
     files.mockResolvedValue({ canceled: false, assets: [{ uri: 'file:///cache/big.png' }] });
     const photo = await importPhoto('files');
     expect(files).toHaveBeenCalledWith(expect.objectContaining({ multiple: false, copyToCacheDirectory: true }));
-    expect(photo).toEqual({ uri: 'file:///cache/import-4096x3072.jpg', takenAt: undefined });
+    expect(photo).toEqual({ uri: 'file:///cache/import-4096x3072.jpg' });
   });
 });

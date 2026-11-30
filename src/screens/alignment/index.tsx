@@ -449,10 +449,10 @@ export function AlignmentScreen() {
           simulated: '0',
           imported: '1',
           takenAt: picked.takenAt ?? '',
-          // La position du téléphone maintenant ne dit rien de l'endroit de la photo.
-          latitude: '',
-          longitude: '',
-          locationPrecision: '',
+          // Le GPS de la photo dit où elle a été prise ; la position du téléphone maintenant, rien.
+          latitude: picked.coordinate ? String(picked.coordinate.latitude) : '',
+          longitude: picked.coordinate ? String(picked.coordinate.longitude) : '',
+          locationPrecision: picked.coordinate ? 'precise' : '',
         },
       });
     } catch {
