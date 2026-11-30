@@ -4,15 +4,15 @@ import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View
 import { useRouter } from 'expo-router';
 
 import { ScreenHeader } from '@/components/ui/screen-header';
-import { PROJECT_URL } from '@/constants/legal';
+import { PRIVACY_POLICY_URL, PROJECT_URL, SITE_URL } from '@/constants/legal';
 import { Fonts, Palette, Radius, Spacing, Typography } from '@/constants/theme';
 
 const links = [
   { label: 'L’Observatoire et la campagne', detail: 'Le projet participatif du CAUE de Paris', icon: 'safari' as const, url: 'https://observatoire-photo.paris/about' },
   { label: 'Règlement et mode d’emploi', detail: 'Sur le site officiel : menu Aide, puis Règlement ou Mode d’emploi', icon: 'doc.text' as const, url: 'https://observatoire-photo.paris/' },
-  { label: 'Le site de Paris GO', detail: 'Découvrir le projet', icon: 'safari' as const, url: 'https://youplala.github.io/reprise/' },
+  { label: 'Le site de Paris GO', detail: 'Découvrir le projet', icon: 'safari' as const, url: SITE_URL },
   { label: 'Le code sur GitHub', detail: 'Open source · licence MIT', icon: 'chevron.left.forwardslash.chevron.right' as const, url: PROJECT_URL },
-  { label: 'Confidentialité', detail: 'Comprendre l’usage de vos données', icon: 'hand.raised' as const, url: 'https://youplala.github.io/reprise/confidentialite/' },
+  { label: 'Confidentialité', detail: 'Comprendre l’usage de vos données', icon: 'hand.raised' as const, url: PRIVACY_POLICY_URL },
 ];
 
 const profiles = [

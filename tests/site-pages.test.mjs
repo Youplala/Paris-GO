@@ -66,7 +66,9 @@ test('la confidentialité décrit le traitement local et le dépôt tiers manuel
   assert.match(privacy, /Nominatim.*geo\.api\.gouv\.fr/);
   assert.match(privacy, /avant la validation.*géocodage dès l’ouverture/);
   assert.match(privacy, /sans notification push/);
+  assert.match(privacy, /Le commentaire reste libre/);
   assert.match(privacy, /Photo refaite avec Paris GO/);
+  assert.match(privacy, /ajoutée lors de l’envoi/);
   assert.match(privacy, /confirmation de réception est distincte de la publication/);
   assert.match(privacy, /maps\/documentation\/android-sdk\/play-data-disclosure/);
   assert.match(privacy, /Aucun dépôt n’est automatique/);

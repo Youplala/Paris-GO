@@ -1,10 +1,9 @@
 // Recette native locale uniquement. Ne relaie aucune requête vers un service extérieur.
 // Node 22 : node --experimental-strip-types scripts/official-submission-fixture-server.mjs
 import { createServer } from 'node:http';
+import { pathToFileURL } from 'node:url';
 import { OFFICIAL_SUBMISSION_FIXTURE_HTML } from '../src/services/official-submission-fixture.ts';
 
-const records = [];
-const events = [];
 const client = `
 const form = document.getElementById('fixture-form');
 const input = (name) => form.querySelector('[name="' + name + '"]');
@@ -90,7 +89,8 @@ window.checkAndSend = () => {
   }
   // Même nettoyage que le client tiers : le template vide n'est pas une pièce jointe.
   form.querySelectorAll('input[type=file]').forEach(control => { if (!control.files.length) control.remove(); });
-  form.submit(); // Vrai POST, exclusivement au serveur local ; traverse le verrou natif injecté.
+  // Même sélection trop large que checkAndSend officiel : le bridge doit bloquer /login.
+  document.querySelectorAll('form').forEach(candidate => candidate.submit());
 };
 form.addEventListener('submit', event => { event.preventDefault(); window.checkAndSend(); });
 setTimeout(report, 1500);
@@ -115,45 +115,54 @@ function formHtml() {
   return html.replace('</body>', `<script>${client}</script></body>`);
 }
 
-const server = createServer(async (request, response) => {
-  const url = new URL(request.url, 'http://127.0.0.1:8791');
-  response.setHeader('Cache-Control', 'no-store');
-  response.setHeader('Content-Security-Policy', "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'self'");
-  if (url.pathname === '/__stats') {
-    response.setHeader('Content-Type', 'application/json');
-    response.end(JSON.stringify({ submissions: records, events })); return;
-  }
-  if (url.pathname === '/__events') {
-    try { events.push(JSON.parse(url.searchParams.get('state'))); } catch {}
-    response.end('ok'); return;
-  }
-  if (url.pathname === '/elements/add' && request.method === 'POST') {
-    const chunks = [];
-    for await (const chunk of request) chunks.push(chunk);
-    const body = Buffer.concat(chunks).toString('latin1');
-    const field = (name) => body.split(`name="${name}"`)[1]?.split('\r\n\r\n')[1]?.split('\r\n')[0];
-    const record = {
-      platform: /Android/.test(request.headers['user-agent'] ?? '') ? 'android' : 'ios',
-      scenario: url.searchParams.get('scenario'),
-      latitude: Number(field('element[geo][latitude]')),
-      longitude: Number(field('element[geo][longitude]')),
-      files: (body.match(/filename="[^"]+"/g) ?? []).length,
-      receivedAt: new Date().toISOString(),
-    };
-    records.push(record);
-    console.log(JSON.stringify({ localSubmission: records.length, ...record }));
-    await new Promise(resolve => setTimeout(resolve, record.scenario === 'slow' ? 50_000 : 3000));
-    if (record.scenario === 'http500') {
-      response.writeHead(500, { 'Content-Type': 'text/html; charset=utf-8' });
-      response.end('<h1>Erreur 500 simulée localement</h1>'); return;
+export function createOfficialSubmissionFixtureServer({ responseDelayMs } = {}) {
+  const records = [], events = [], unexpectedWrites = [];
+  return createServer(async (request, response) => {
+    const url = new URL(request.url, 'http://127.0.0.1:8791');
+    response.setHeader('Cache-Control', 'no-store');
+    response.setHeader('Content-Security-Policy', "default-src 'self' data: blob:; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; connect-src 'self'; form-action 'self'");
+    if (url.pathname === '/__stats') {
+      response.setHeader('Content-Type', 'application/json');
+      response.end(JSON.stringify({ submissions: records, events, unexpectedWrites })); return;
     }
-    response.writeHead(303, { Location: `/map#/fiche/element/local-${records.length}` }); response.end(); return;
-  }
-  response.setHeader('Content-Type', 'text/html; charset=utf-8');
-  if (url.pathname === '/map') {
-    response.end('<!doctype html><html lang="fr"><body><div class="flash-message success">Contribution enregistrée — reçu local de test.</div></body></html>'); return;
-  }
-  if (url.pathname === '/elements/add') { response.end(formHtml()); return; }
-  response.statusCode = 404; response.end('Not found');
-});
-server.listen(8791, '127.0.0.1', () => console.log('Fixture locale uniquement : http://127.0.0.1:8791/elements/add'));
+    if (url.pathname === '/__events') {
+      try { events.push(JSON.parse(url.searchParams.get('state'))); } catch {}
+      response.end('ok'); return;
+    }
+    if (url.pathname === '/elements/add' && request.method === 'POST') {
+      const chunks = [];
+      for await (const chunk of request) chunks.push(chunk);
+      const body = Buffer.concat(chunks).toString('latin1');
+      const field = (name) => body.split(`name="${name}"`)[1]?.split('\r\n\r\n')[1]?.split('\r\n')[0];
+      const record = {
+        platform: /Android/.test(request.headers['user-agent'] ?? '') ? 'android' : 'ios',
+        scenario: url.searchParams.get('scenario'),
+        latitude: Number(field('element[geo][latitude]')),
+        longitude: Number(field('element[geo][longitude]')),
+        files: (body.match(/filename="[^"]+"/g) ?? []).length,
+        receivedAt: new Date().toISOString(),
+      };
+      records.push(record);
+      console.log(JSON.stringify({ localSubmission: records.length, ...record }));
+      await new Promise(resolve => setTimeout(resolve, responseDelayMs ?? (record.scenario === 'slow' ? 50_000 : 3000)));
+      if (record.scenario === 'http500') {
+        response.writeHead(500, { 'Content-Type': 'text/html; charset=utf-8' });
+        // Une vraie erreur peut renvoyer le formulaire complet dans un nouveau document.
+        response.end(formHtml().replace('<body>', '<body><p class="form-error error" role="alert">Erreur 500 simulée localement : vérifiez la réception avant tout nouvel envoi.</p>')); return;
+      }
+      response.writeHead(303, { Location: `/map#/fiche/element/local-${records.length}` }); response.end(); return;
+    }
+    if (!['GET', 'HEAD'].includes(request.method)) {
+      unexpectedWrites.push({ method: request.method, path: url.pathname });
+    }
+    response.setHeader('Content-Type', 'text/html; charset=utf-8');
+    if (url.pathname === '/map') {
+      response.end('<!doctype html><html lang="fr"><body><div class="flash-message success">Contribution enregistrée — reçu local de test.</div></body></html>'); return;
+    }
+    if (url.pathname === '/elements/add') { response.end(formHtml()); return; }
+    response.statusCode = 404; response.end('Not found');
+  });
+}
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  createOfficialSubmissionFixtureServer().listen(8791, '127.0.0.1', () => console.log('Fixture locale uniquement : http://127.0.0.1:8791/elements/add'));
+}

@@ -49,6 +49,7 @@ function runInjection(html, payload = files, preparationId = '1', documentId = '
   window.__repriseFileSignature = undefined;
   window.__repriseFilesReadySignature = undefined;
   window.__repriseFileError = undefined;
+  window.__parisGoSubmissionGuard = undefined;
   const messages = [];
   window.ReactNativeWebView = {
     postMessage(value) {
@@ -76,6 +77,7 @@ function injectionSession(html = OFFICIAL_SUBMISSION_FIXTURE_HTML) {
   window.__repriseFileSignature = undefined;
   window.__repriseFilesReadySignature = undefined;
   window.__repriseFileError = undefined;
+  window.__parisGoSubmissionGuard = undefined;
   const messages = [];
   window.ReactNativeWebView = { postMessage: (value) => messages.push(JSON.parse(value)) };
   window.atob = (value) => Buffer.from(value, 'base64').toString('binary');
@@ -259,6 +261,48 @@ test('échoue fermé si le contrat multipart GoGoCarto a dérivé', () => {
   assert.equal(document.querySelectorAll('.new-file-fields-list.images input[type=file]').length, 0);
   const error = messages.find((message) => message.type === 'files-error');
   assert.match(error.message, /uploader officiel a changé/i);
+});
+
+test('ne recontrôle pas le template retiré par checkAndSend après le départ des deux photos', () => {
+  const session = injectionSession();
+  session.execute(files);
+  const inputs = [...session.document.querySelectorAll('.new-file-fields-list.images input[type=file]')];
+  // Le client officiel nettoie les champs vides avant form.submit(). Le verrou devient alors fermé.
+  const checkAndSend = () => {
+    session.document.querySelectorAll('input[type=file]').forEach(input => {
+      if (!input.files?.length) input.remove();
+    });
+    session.window.__parisGoSubmissionGuard = { sending: true, documentId: '1' };
+  };
+  checkAndSend();
+  session.execute(files);
+  session.execute(files, '2');
+  assert.equal(session.messages.some(message => message.type === 'files-error'), false);
+  assert.equal(session.messages.filter(message => message.type === 'files-ready').length, 1);
+  assert.deepEqual([...session.document.querySelectorAll('.new-file-fields-list.images input[type=file]')], inputs);
+});
+
+test('un nettoyage tardif ne retire pas les fichiers d’une tentative déjà partie', () => {
+  const session = injectionSession();
+  session.execute(files);
+  const inputs = [...session.document.querySelectorAll('.new-file-fields-list.images input[type=file]')];
+  session.window.__parisGoSubmissionGuard = { sending: true, documentId: '1' };
+  session.cleanup('2');
+  const remaining = [...session.document.querySelectorAll('.new-file-fields-list.images input[type=file]')];
+  assert.equal(remaining.length, 2);
+  remaining.forEach((input, index) => assert.equal(input, inputs[index]));
+});
+
+test('un document de reprise déverrouillé contrôle à nouveau le vrai contrat sans inventer de fichiers', () => {
+  const broken = OFFICIAL_SUBMISSION_FIXTURE_HTML.replace('element[images][__count__][file][file]', 'changed');
+  const session = injectionSession(broken);
+  session.window.__parisGoSubmissionGuard = { sending: true, documentId: '1' };
+  session.execute(files);
+  assert.deepEqual(session.messages, []);
+  session.window.__parisGoSubmissionGuard = { sending: false, documentId: '2' };
+  session.execute(files, '1', '2');
+  assert.match(session.messages.find(message => message.type === 'files-error')?.message ?? '', /uploader officiel a changé/i);
+  assert.equal(session.messages.some(message => message.type === 'files-ready'), false);
 });
 
 test('refuse un fichier incomplet ou d’un type non autorisé avant toute injection', () => {

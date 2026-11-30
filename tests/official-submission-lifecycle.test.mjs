@@ -69,3 +69,60 @@ test('le chemin jQuery → méthode native submit ne peut envoyer qu’une fois,
   listeners.submit({ target: form, preventDefault() { blocked = true; }, stopImmediatePropagation() {} });
   assert.equal(blocked, true);
 });
+
+test('checkAndSend ne soumet jamais le login caché avec le dépôt, quel que soit l’ordre des formulaires', () => {
+  for (const loginFirst of [true, false]) {
+    const login = '<form action="/login" hidden><input name="username"></form>';
+    const element = '<form name="element" action="/elements/add"><input name="element[name]"></form>';
+    const { document } = parseHTML(`<html><body>${loginFirst ? login + element : element + login}</body></html>`);
+    const sent = [];
+    const messages = [];
+    const window = {
+      HTMLFormElement: { prototype: { submit() { sent.push(this.getAttribute('action')); } } },
+      ReactNativeWebView: { postMessage: value => messages.push(JSON.parse(value)) },
+      addEventListener() {},
+    };
+    Function('window', 'document', buildOfficialSubmissionLifecycleScript('8'))(window, document);
+    // Même sélection que $("form").submit() dans checkAndSend du site actuel.
+    const checkAndSend = () => document.querySelectorAll('form').forEach(form => {
+      const event = new document.defaultView.Event('submit', { bubbles: true, cancelable: true });
+      form.dispatchEvent(event);
+      if (!event.defaultPrevented) window.HTMLFormElement.prototype.submit.call(form);
+    });
+    checkAndSend();
+    checkAndSend();
+    assert.deepEqual(sent, ['/elements/add']);
+    assert.deepEqual(messages, [{ type: 'submission-started', documentId: '8' }]);
+  }
+});
+
+test('un nouveau document conserve la tentative non résolue, une réinjection ne la rouvre pas', () => {
+  const sent = [], messages = [];
+  const page = (documentId, unresolved) => {
+    const listeners = {};
+    const window = {
+      HTMLFormElement: { prototype: { submit() { sent.push(documentId); } } },
+      ReactNativeWebView: { postMessage: value => messages.push(JSON.parse(value)) },
+      addEventListener() {},
+    };
+    const document = { addEventListener: (name, handler) => { listeners[name] = handler; } };
+    const form = { matches: () => true };
+    const inject = blocked => Function('window', 'document', buildOfficialSubmissionLifecycleScript(documentId, blocked))(window, document);
+    inject(unresolved);
+    return { window, form, listeners, inject, submit: () => window.HTMLFormElement.prototype.submit.call(form) };
+  };
+  const first = page('1', false);
+  first.submit(); first.submit();
+  const after500 = page('2', true);
+  after500.submit();
+  after500.inject(false);
+  after500.submit();
+  let blocked = false;
+  after500.listeners.submit({ target: after500.form, preventDefault() { blocked = true; }, stopImmediatePropagation() {} });
+  assert.equal(blocked, true);
+  assert.deepEqual(sent, ['1']);
+  assert.deepEqual(messages, [{ type: 'submission-started', documentId: '1' }]);
+  // Seul le natif, après confirmation humaine, monte un nouveau document déverrouillé.
+  page('3', false).submit();
+  assert.deepEqual(sent, ['1', '3']);
+});

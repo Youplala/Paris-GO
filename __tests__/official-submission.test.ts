@@ -67,7 +67,7 @@ describe('official-submission bridge', () => {
 
     expect(script).toContain('Paris\\u2028<script>alert(1)</script>');
     expect(script).toContain('Repère\\u2029visuel');
-    expect(script).toContain("if (current && !(options.zeroIsEmpty && Number(current) === 0) && !mayReplaceOwned) return false");
+    expect(() => new Function(script)).not.toThrow();
     // Consentements, fichiers et boutons ne sont jamais remplis ; l'e-mail seulement pour
     // l'identité que l'utilisateur a choisi de mémoriser.
     expect(script).toContain("['checkbox', 'radio', 'file', 'submit', 'button'].includes(control.type)");

@@ -224,6 +224,18 @@ test('une réinjection précise actualise seulement les coordonnées encore dét
   assert.equal(longitude.value, '2.352222');
 });
 
+test('le GPS conserve sa précision et un repère manuel à latitude zéro reste manuel', () => {
+  const exact = { ...payload, latitude: 48.856614123456, longitude: 2.352222987654 };
+  const { document, window } = runBridge(OFFICIAL_SUBMISSION_FIXTURE_HTML, exact);
+  const latitude = document.querySelector('[name="element[geo][latitude]"]');
+  const longitude = document.querySelector('[name="element[geo][longitude]"]');
+  assert.equal(latitude.value, String(exact.latitude));
+  assert.equal(longitude.value, String(exact.longitude));
+  latitude.value = '0';
+  injectBridge(window, document, payload);
+  assert.equal(latitude.value, '0');
+});
+
 test('signale un contrat cassé au bridge au lieu de compter un faux préremplissage', () => {
   const broken = '<html><body><form><label for="email">Mail</label><input id="email" type="email"></form></body></html>';
   const { messages } = runBridge(broken, payload, { runTimers: true });

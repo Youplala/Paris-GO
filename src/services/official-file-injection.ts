@@ -44,6 +44,7 @@ function hasValidUploadShape(file: OfficialUploadFile | undefined) {
 export function buildObservatoireFileCleanupScript(preparationId: string) {
   return `
     (() => {
+      if (window.__parisGoSubmissionGuard?.sending) return;
       const preparationId = ${safeScriptJson(preparationId)};
       const latestPreparation = Number(window.__repriseLatestPreparationId);
       const incomingPreparation = Number(preparationId);
@@ -100,6 +101,9 @@ export function buildObservatoireFileInjectionScript(
   ].join('|');
   return `
     (() => {
+      // checkAndSend retire les champs vides juste avant submit : le contrat de préparation
+      // n'est plus applicable à une tentative partie, ni à ses réinjections tardives.
+      if (window.__parisGoSubmissionGuard?.sending) return;
       const preparationId = ${safeScriptJson(preparationId)};
       const documentId = ${safeScriptJson(documentId)};
       const latestPreparation = Number(window.__repriseLatestPreparationId);

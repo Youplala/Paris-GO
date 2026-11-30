@@ -48,28 +48,38 @@ export function buildOfficialReceiptScript() {
  * GoGoCarto valide via checkAndSend puis jQuery appelle form.submit(), sans événement DOM
  * submit. Le verrou doit donc couvrir aussi cette méthode native. Il ne lance aucun envoi.
  */
-export function buildOfficialSubmissionLifecycleScript(documentId: string) {
+export function buildOfficialSubmissionLifecycleScript(documentId: string, unresolvedAttempt = false) {
   return `
     (() => {
-      if (window.__parisGoSubmissionGuard) return;
-      const guard = { sending: false };
+      if (window.__parisGoSubmissionGuard) {
+        // Une réinjection peut fermer le verrou, jamais annuler une tentative existante.
+        window.__parisGoSubmissionGuard.sending ||= ${unresolvedAttempt};
+        window.__parisGoSubmissionGuard.documentId = ${JSON.stringify(documentId)};
+        return;
+      }
+      const guard = { sending: ${unresolvedAttempt}, documentId: ${JSON.stringify(documentId)} };
       window.__parisGoSubmissionGuard = guard;
       const isOfficialForm = (form) => form?.matches?.('form[name="element"], form#fixture-form');
+      // checkAndSend du site fait $("form").submit() : le login caché est sélectionné aussi.
+      // Seul le dépôt est autorisé dans ce document, y compris avant que son envoi commence.
+      const isOtherForm = (form) => !isOfficialForm(form)
+        && Boolean(document.querySelector?.('form[name="element"], form#fixture-form'));
       const send = (message) => window.ReactNativeWebView?.postMessage(JSON.stringify(message));
       const start = () => {
         if (guard.sending) return false;
         guard.sending = true;
-        send({ type: 'submission-started', documentId: ${JSON.stringify(documentId)} });
+        send({ type: 'submission-started', documentId: guard.documentId });
         return true;
       };
       const prototype = window.HTMLFormElement.prototype;
       const submit = prototype.submit;
       prototype.submit = function () {
+        if (isOtherForm(this)) return;
         if (isOfficialForm(this) && !start()) return;
         return submit.apply(this, arguments);
       };
       document.addEventListener('submit', (event) => {
-        if (isOfficialForm(event.target) && guard.sending) {
+        if (isOtherForm(event.target) || (isOfficialForm(event.target) && guard.sending)) {
           event.preventDefault();
           event.stopImmediatePropagation();
         }

@@ -1,4 +1,3 @@
-/* global jest, afterEach, it, expect */
 import React from 'react';
 import { act, create } from 'react-test-renderer';
 

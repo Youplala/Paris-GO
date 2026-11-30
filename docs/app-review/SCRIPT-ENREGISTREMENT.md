@@ -1,77 +1,74 @@
-# Enregistrement vidéo pour App Review (point 1)
+# Vidéo App Review — à produire sur le candidat retenu
 
-Apple exige une capture **sur appareil physique, sous le dernier iOS**, qui **commence au lancement
-de l'app** et montre le parcours type, **y compris chaque demande d'autorisation**. Durée visée :
-4 à 6 minutes. Une seule prise propre suffit ; pas de montage nécessaire.
+Le dossier historique demande une vidéo sur appareil physique, depuis le lancement de l’app,
+montrant le parcours et ses demandes d’autorisation. Vérifier la demande Apple encore applicable
+dans App Store Connect avant de filmer. Durée indicative : 4 à 6 minutes.
 
-## Avant de filmer
+## Fiche à renseigner avant de filmer
 
-1. **Mettre l'iPhone 13 Pro à jour** : Réglages → Général → Mise à jour logicielle. Il est en
-   26.4.2 ; Apple demande la dernière version disponible. Noter la version installée pour la réponse.
-2. **Installer le build exact en review** : TestFlight → Paris GO → build **1.0.0 (12)**. Pas de
-   development build.
-3. **Repartir de zéro** pour que toutes les demandes d'autorisation réapparaissent : supprimer
-   l'app, puis réinstaller depuis TestFlight. Ne pas l'ouvrir avant d'enregistrer.
-4. Connexion internet active (les photos de 1970 sont chargées depuis la BHVP). Vérifier avant de
-   filmer que https://observatoire-photo.paris/elements/add répond dans Safari : le site était
-   injoignable le 5 septembre. S'il est en panne, filmer quand même et montrer l'écran d'erreur,
-   la réponse écrite l'explique.
-5. Mode Concentration « Ne pas déranger », batterie chargée, luminosité fixe, orientation portrait.
-6. Activer l'enregistrement d'écran : Réglages → Centre de contrôle → ajouter « Enregistrement de
-   l'écran ». Le micro n'est pas nécessaire.
-7. Idéalement se placer près d'un point de vue parisien pour que « Autour de vous » ait du sens.
-   Sinon, ce n'est pas bloquant : tout le parcours fonctionne depuis n'importe où.
+- Version/build/commit : `[VERSION]` / `[BUILD]` / `[SHA]`.
+- Installation : `[TESTFLIGHT OU AUTRE CANAL RÉEL DU CANDIDAT]` ; accès constaté le `[DATE]`.
+- iPhone physique : `[MODÈLE]` ; iOS `[VERSION EXACTE]` ; date `[DATE]`.
+- Fichier de vidéo : `[NOM ET EMPLACEMENT]` ; pièce jointe Apple : `[À CONFIRMER]`.
+- Dernier iOS demandé par Apple : `[À VÉRIFIER]` ; ne pas inventer la version installée.
 
-## Déroulé (dans cet ordre)
+Préserver les photos réelles avant toute réinstallation : elle supprime les données locales.
+Pour filmer les permissions au premier usage, utiliser une installation de test propre et noter
+les réglages de départ. Ne montrer aucune donnée personnelle ni photo privée. Préparer une
+image de test dont les droits sont maîtrisés pour l’import, avec puis sans GPS si utile.
 
-Chaque étape : laisser l'écran se poser 2 secondes avant d'agir.
+Vérifier internet et l’accès à `https://observatoire-photo.paris/elements/add` ; un HTTP 200 ne
+garantit pas le fonctionnement complet. En cas d’erreur, la filmer et la décrire honnêtement.
+Le contrôle du 30 novembre 2026 n’est pas une garantie pour le jour de l’enregistrement.
 
-1. **Écran d'accueil iOS** → lancer Paris GO depuis l'icône (le lancement doit être visible).
-2. **Onboarding** : faire défiler les pages jusqu'à la dernière. Toucher **« Voir autour de moi   position »** → la demande de **localisation** apparaît → « Autoriser lorsque l'app est active ».
-3. **Accueil** : laisser la liste « Autour de vous » se charger. Faire défiler une fois.
-4. **Fiche station** : toucher une carte. Attendre la photo de 1970 (chargée depuis la BHVP),
-   montrer l'auteur et le crédit BHVP. Si une reprise 2026 existe, faire glisser le comparateur
-   avant/après. Revenir.
-5. **Carte** : onglet Carte. Montrer la grille de 1970, zoomer, toucher un marqueur, ouvrir la
-   fiche. Si un écran « Couverture » est accessible, l'ouvrir 3 secondes. Revenir.
-6. **Communauté** : onglet Communauté. Faire défiler les comparaisons et les contributeurs. Ouvrir une
-   comparaison publiée, toucher **« Signaler cette photo »**, confirmer : le brouillon Mail s'ouvre
-   (c'est le mécanisme de signalement de contenu tiers ; sans app Mail, un repli affiche l'adresse
-   et le sujet à copier). Le brouillon affiche votre adresse
-   d'expéditeur : si vous ne voulez pas la montrer, annulez dès son ouverture. **Annuler** sans
-   envoyer, revenir dans Paris GO.
-7. **Viseur** : depuis une fiche station, toucher **« Refaire cette photo »**. Demande **caméra** →
-   Autoriser. Si une demande **« Mouvement et forme physique »** apparaît (elle n'est pas
-   systématique sur iOS), l'autoriser aussi. Montrer la superposition de
-   l'archive, jouer le curseur d'opacité, incliner un peu le téléphone pour montrer les repères,
-   puis **déclencher**.
-8. **Revue** : montrer le comparatif. Toucher **« Enregistrer ma photo »** → demande **Photos
-   (ajout uniquement)** → Autoriser. Montrer le message « Enregistrée dans vos photos ».
-9. **Dépôt officiel** : toucher **« Préparer le dépôt officiel »**. Laisser le guide s'afficher,
-   continuer. La WebView charge le formulaire officiel du CAUE ; montrer que les champs publics sont
-   préremplis et les deux images préparées. **Ne pas cocher de case, ne pas envoyer.** Faire défiler
-   le formulaire une fois, puis **« Fermer le formulaire »**.
-   - Si le site est en panne : montrer l'écran d'erreur, revenir en arrière, montrer que l'app
-     fonctionne toujours.
-10. Optionnel mais utile : Réglages iOS → Paris GO, montrer les autorisations (Position, Appareil
-    photo, Mouvement, Photos « Ajouter uniquement »). Revenir sur Paris GO.
-11. Arrêter l'enregistrement.
+## Parcours
 
-## Après
+1. Depuis l’accueil iOS, lancer Paris GO. Montrer l’onboarding du candidat et l’exploration sans
+   position, puis l’action de localisation et la demande réellement affichée. Relever le choix.
+2. Accueil : ouvrir un lieu, montrer archive, auteur et crédits BHVP, puis le comparateur s’il
+   existe. Carte : grille, marqueurs, ouverture d’un lieu. Sans réseau, les données embarquées
+   restent utilisables, mais les images distantes et fonds de carte ne sont pas garantis.
+3. Communauté : comparaisons publiées et attribution. « Signaler cette photo » prépare un mail
+   ou propose les éléments à copier ; annuler sans rien envoyer et sans exposer d’adresse privée.
+4. Viseur : « Refaire cette photo », demande caméra réellement observée, superposition et
+   réglage de transparence, objectifs disponibles, puis prise de vue. Ne pas simuler de demande
+   de permission absente ni attribuer au candidat une fonction retirée.
+5. Revue : montrer la photo gardée **automatiquement** dans Mes photos. Après l’animation,
+   montrer la demande Photos en **ajout uniquement** si elle apparaît et son résultat.
+   Un refus doit laisser la copie privée disponible. « Plus tard » permet de la retrouver dans
+   l’onglet Mes photos après fermeture et relancement. Aucun bouton « Enregistrer » n’est requis.
+6. Import : choisir une seule image via Photos (sélecteur système privé) ou Fichiers. Montrer
+   la revue et la conservation dans Mes photos, sans demande de lecture générale de Photos ni
+   nouvelle copie dans la photothèque. Relever la date et, si disponible, le point GPS conservé
+   séparément du fichier ré-encodé. Vérifier le repli sans GPS sans inventer une position précise.
+7. Partage : ouvrir la feuille de partage d’une comparaison ; vérifier carte, crédits, texte et
+   lien `https://youplala.github.io/Paris-GO/`, puis annuler sans message envoyé.
+8. Avant d’ouvrir « Contribuer à l’Observatoire », montrer l’avis : la position disponible est
+   communiquée au formulaire et à son géocodeur dès l’ouverture pour préparer l’adresse.
+   Utiliser une donnée synthétique pour la recette ; sans GPS à communiquer, ne pas inventer
+   de point. Le client public utilise Nominatim et peut compléter le code postal via
+   `geo.api.gouv.fr/communes`, constat par lecture du bundle et non par envoi de GPS personnel.
+   Montrer ensuite le formulaire officiel, les informations préparées
+   et les deux fichiers (archive puis photo actuelle). Montrer que l’identité ne revient que sur
+   choix de mémorisation, puis l’option d’oubli avec une identité de test non envoyée. Montrer
+   l’avis annonçant la signature « Photo refaite avec Paris GO. » ajoutée au commentaire lors
+   de l’envoi. **Ne pas cocher les consentements et ne pas envoyer le vrai formulaire.**
+9. Revenir dans Mes photos. Expliquer les statuts à contribuer / à vérifier / en attente de
+   publication / publiée sans fabriquer de reçu. La réception ne vaut pas publication ; la
+   modération peut prendre plusieurs jours. Si un scénario fixture/à blanc est filmé pour la
+   recette, le signaler explicitement : il ne prouve pas un envoi ou une publication réels.
+10. Facultatif : montrer les permissions réellement présentes dans Réglages iOS. Relever toute
+    différence avec le parcours prévu ; ne pas affirmer l’absence d’une clé native non inspectée.
 
-1. La vidéo est dans Photos en `.mov`. Apple accepte **.mp4** en pièce jointe de message App
-   Review. Transférer sur le Mac (AirDrop) puis convertir :
+## Après la capture
 
-   ```bash
-   ffmpeg -i Enregistrement.mov -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p -movflags +faststart -an reprise-app-review.mp4
-   ```
+Regarder la vidéo entière : lancement et demandes visibles, absence de données personnelles,
+aucun envoi réel, build cohérent avec la fiche. Exporter en `.mp4` si nécessaire, par exemple :
 
-   (`brew install ffmpeg` si absent.) Viser moins de 200 Mo ; ajouter `-vf scale=-2:1080` si besoin.
-2. Regarder la vidéo une fois en entier : lancement visible, les demandes d'autorisation
-   (position, caméra, Photos, et mouvement si elle est apparue), aucun envoi de formulaire, aucune donnée personnelle
-   à l'écran (pas d'adresse mail dans le brouillon de signalement autre que celle du CAUE).
-3. Dans App Store Connect → l'app → version 1.0 → message App Review → **Répondre**, coller le texte
-   de [REPONSE-APP-STORE-CONNECT.md](REPONSE-APP-STORE-CONNECT.md) avec la bonne version iOS,
-   **Joindre un fichier** → le `.mp4`, envoyer.
-4. Copier la « version courte » du même document dans App Store Connect → App Review Information →
-   Notes, pour cette version et les suivantes.
+```bash
+ffmpeg -i Enregistrement.mov -c:v libx264 -preset slow -crf 23 -pix_fmt yuv420p -movflags +faststart -an paris-go-app-review.mp4
+```
+
+Compléter la réponse App Review avec **uniquement les faits filmés ou vérifiés**. La personne
+autorisée joint ensuite le fichier et saisit les notes dans App Store Connect. Ce script n’atteste
+ni l’existence de la vidéo ni son envoi.
