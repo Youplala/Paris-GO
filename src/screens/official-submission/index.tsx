@@ -463,15 +463,34 @@ export function OfficialSubmissionScreen() {
   };
 
   // Dépôt à blanc : un seul compte rendu par tentative (le submit et form.submit() se suivent).
-  const lastDryRunAt = useRef(0);
+  // Le bouton du site soumet tous les formulaires de la page : l'envoi de la contribution et un
+  // /login vide arrivent ensemble. On les regroupe, en gardant le formulaire comme sujet principal.
+  const pendingDryRun = useRef<{ report: DryRunReport; others: string[] } | null>(null);
   const showDryRunReport = (report: DryRunReport) => {
-    const now = Date.now();
-    if (now - lastDryRunAt.current < 1500) return;
-    lastDryRunAt.current = now;
-    // Le verrou anti-doublon du site reste levé : on peut corriger et réessayer.
-    webViewRef.current?.injectJavaScript('window.__parisGoSubmissionGuard && (window.__parisGoSubmissionGuard.sending = false); true;');
-    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
-    Alert.alert('Dépôt à blanc : envoi intercepté', describeDryRunReport(report));
+    const label = report.via === 'form' ? 'formulaire' : `${report.via} ${report.url ?? '?'}`;
+    const pending = pendingDryRun.current;
+    if (pending) {
+      if (report.via === 'form' && pending.report.via !== 'form') {
+        pending.others.push(`${pending.report.via} ${pending.report.url ?? '?'}`);
+        pending.report = report;
+      } else if (!pending.others.includes(label)) {
+        pending.others.push(label);
+      }
+      return;
+    }
+    pendingDryRun.current = { report, others: [] };
+    setTimeout(() => {
+      const current = pendingDryRun.current;
+      pendingDryRun.current = null;
+      if (!current) return;
+      // Le verrou anti-doublon du site reste levé : on peut corriger et réessayer.
+      webViewRef.current?.injectJavaScript('window.__parisGoSubmissionGuard && (window.__parisGoSubmissionGuard.sending = false); true;');
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+      Alert.alert(
+        'Dépôt à blanc : envoi intercepté',
+        describeDryRunReport({ ...current.report, alsoBlocked: current.others }),
+      );
+    }, 500);
   };
 
   const onMessage = (event: WebViewMessageEvent) => {

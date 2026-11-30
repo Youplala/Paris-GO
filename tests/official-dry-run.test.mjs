@@ -70,8 +70,11 @@ test('le compte rendu dit clairement que rien n’est parti', () => {
     fields: [{ name: 'element[name]', filled: true, preview: 'Avenue' }, { name: 'element[email]', filled: false, preview: '' }],
     files: [{ name: 'element[images][]', fileName: 'paris-go-2026.jpg', size: 2_100_000, type: 'image/jpeg' }],
     invalid: ['element[email]'],
+    alsoBlocked: ['xhr /login'],
   });
-  assert.match(text, /^Rien n’a été envoyé/);
+  assert.match(text, /Aussi bloqué : xhr \/login/);
+  assert.match(text, /^Le formulaire a passé les vérifications du site/);
+  assert.match(text, /Rien n’a été envoyé à l’Observatoire\./);
   assert.match(text, /Photos jointes : 1/);
   assert.match(text, /2,1 Mo/);
   assert.match(text, /Obligatoires encore vides : element\[email\]/);

@@ -14,6 +14,8 @@ export type DryRunFile = { name: string; fileName: string; size: number; type: s
 export type DryRunReport = {
   via: 'form' | 'fetch' | 'xhr';
   url?: string;
+  /** Requêtes d'écriture bloquées pendant la même tentative (ex. le /login vide du site). */
+  alsoBlocked?: string[];
   fields: DryRunField[];
   files: DryRunFile[];
   invalid: string[];
@@ -39,6 +41,8 @@ export function buildOfficialDryRunScript() {
         for (const control of controls) {
           const name = control.name || control.id || '';
           if (!name || ['submit', 'button', 'reset'].includes(control.type)) continue;
+          // Jetons techniques du site : du bruit dans le compte rendu.
+          if (/_token|csrf/i.test(name)) continue;
           if (control.type === 'file') {
             for (const file of Array.from(control.files || [])) {
               files.push({ name, fileName: file.name, size: file.size, type: file.type });
@@ -107,7 +111,9 @@ const kb = (size: number) =>
 export function describeDryRunReport(report: DryRunReport): string {
   const filled = report.fields.filter((field) => field.filled);
   const lines = [
-    'Rien n’a été envoyé à l’Observatoire.',
+    report.via === 'form'
+      ? 'Le formulaire a passé les vérifications du site : l’envoi final a été intercepté. Rien n’a été envoyé à l’Observatoire.'
+      : 'Rien n’a été envoyé à l’Observatoire.',
     '',
     `Photos jointes : ${report.files.length}`,
     ...report.files.map((file) => `· ${file.fileName} (${file.type || 'type inconnu'}, ${kb(file.size)})`),
@@ -117,5 +123,6 @@ export function describeDryRunReport(report: DryRunReport): string {
   ];
   if (report.invalid.length) lines.push('', `Obligatoires encore vides : ${report.invalid.join(', ')}`);
   if (report.via !== 'form') lines.push('', `Requête bloquée (${report.via}) : ${report.url ?? '?'}`);
+  if (report.alsoBlocked?.length) lines.push('', `Aussi bloqué : ${report.alsoBlocked.join(', ')}`);
   return lines.join('\n');
 }
