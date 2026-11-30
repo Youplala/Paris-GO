@@ -84,6 +84,8 @@ const MATERIAL_SYMBOLS: Partial<Record<SFSymbolName, AndroidSymbol>> = {
   photo: 'image',
   'photo.badge.exclamationmark': 'broken_image',
   'photo.on.rectangle': 'photo_library',
+  eye: 'visibility',
+  'eye.slash': 'visibility_off',
   'photo.on.rectangle.angled': 'photo_library',
   'photo.stack': 'photo_library',
   'photo.stack.fill': 'photo_library',

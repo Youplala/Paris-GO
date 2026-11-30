@@ -5,6 +5,7 @@ import { SymbolView } from '@/components/symbol';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,6 +15,7 @@ import {
 } from 'react-native';
 
 import Animated, { FadeIn } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BeforeAfterSlider } from '@/components/before-after-slider';
 import { CaptureCelebration } from '@/components/capture-celebration';
@@ -104,6 +106,7 @@ export function ReviewScreen() {
   const { findDetail } = useStations();
   const placeName = usePlaceName();
   const comparisonShare = useComparisonShare();
+  const insets = useSafeAreaInsets();
   // Relu à chaque retour sur la fiche : le formulaire officiel peut avoir changé le statut entre-temps.
   useFocusEffect(
     useCallback(() => {
@@ -329,7 +332,8 @@ export function ReviewScreen() {
           ) : (
             <View style={[styles.comparisonPlaceholder, { height: Math.round(windowHeight * 0.52) }]} />
           )}
-          <View pointerEvents="box-none" style={styles.overlay}>
+          {/* Sous Android, l'écran va jusqu'en haut : les boutons descendent sous la barre d'état. */}
+          <View pointerEvents="box-none" style={[styles.overlay, Platform.OS === 'android' && { top: insets.top + Spacing.two }]}>
             <IconButton icon="xmark" variant="media" accessibilityLabel="Fermer" onPress={() => router.back()} />
             <IconButton icon="square.and.arrow.up" variant="media" accessibilityLabel="Partager" onPress={() => void share()} />
           </View>
