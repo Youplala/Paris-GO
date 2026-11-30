@@ -387,6 +387,7 @@ export function OfficialSubmissionScreen() {
       current: isPrecise ? coordinate : undefined,
       station: exactStationCoordinate,
       resumed: Boolean(captureId),
+      area: detail?.approximate ? detail.bounds : undefined,
     });
     return {
       address: detail && !detail.approximate ? detail.address : undefined,
