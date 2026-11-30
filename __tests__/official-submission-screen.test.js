@@ -117,6 +117,8 @@ it('un délai de réponse ne réactive pas l’envoi et un reçu tardif peut tou
 
 it('autorise le premier POST puis verrouille le formulaire renvoyé avec une erreur 500', async () => {
   await mount();
+  expect(web().props.injectedJavaScriptBeforeContentLoaded).not.toContain('const payload =');
+  expect(web().props.injectedJavaScriptBeforeContentLoaded).not.toContain('base64');
   const url = 'https://observatoire-photo.paris/elements/add';
   const post = () => web().props.onShouldStartLoadWithRequest({ url, navigationType: 'formsubmit', isTopFrame: true });
   await act(async () => { message({ type: 'submission-started', documentId: '0' }); });
