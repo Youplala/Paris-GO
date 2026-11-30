@@ -145,6 +145,8 @@ test('screen injects prefill before usability after load and never at document s
   const prefillIndex = injection.indexOf('buildObservatoirePrefillScript(prefill)');
   const usabilityIndex = injection.indexOf('buildOfficialFormUsabilityScript()');
 
-  assert.equal(source.includes('injectedJavaScriptBeforeContentLoaded='), false);
+  // Seul le verrou du dépôt à blanc (développement) s'installe au début du document.
+  const atStart = source.match(/injectedJavaScriptBeforeContentLoaded=\{[^\n]*\}/g) ?? [];
+  assert.ok(atStart.every((prop) => prop.includes('OFFICIAL_SUBMISSION_DRY_RUN ? DRY_RUN_SCRIPT : undefined')));
   assert.ok(prefillIndex > -1 && usabilityIndex > prefillIndex);
 });
