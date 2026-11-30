@@ -429,7 +429,7 @@ export function OfficialSubmissionScreen() {
       const preparationId = LOCAL_FIXTURE_SERVER && isSimulated
         ? fixturePreparationId : imagePreparation.preparationId;
       const fileScript =
-        !unresolvedAttempt && !submissionAttempted.current && current && reference && preparationId
+        !unresolvedAttempt && current && reference && preparationId
           ? buildObservatoireFileInjectionScript(
               { current, reference } as OfficialUploadFiles,
               preparationId,
@@ -461,6 +461,7 @@ export function OfficialSubmissionScreen() {
   useEffect(() => {
     if (
       !loading &&
+      !submissionAttempted.current &&
       shouldInjectOfficialScripts(currentPageUrl.current, OFFICIAL_SUBMISSION_FIXTURE_ENABLED)
     ) {
       webViewRef.current?.injectJavaScript(injectedScript);
