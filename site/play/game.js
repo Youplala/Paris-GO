@@ -4,11 +4,12 @@
    Tout reste dans le navigateur : scores, réglages et parties sont dans localStorage. */
 import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMidnight, ROUNDS, spread } from './daily.mjs';
 
+import { DEFAULT_SETTINGS, MAX_POINTS, normalizeGameStorage, readGameStorage } from './storage.mjs';
+
 (() => {
   'use strict';
 
   const GAME_NAME = 'Parisdle';
-  const MAX_POINTS = 5000;
   const HINT_COST = 500;
   /** Le maximum dans ce rayon, puis décroissance douce : trouver le bon quartier rapporte déjà. */
   const PERFECT_RADIUS = 25;
@@ -100,16 +101,27 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
   }
 
   // ---------- Stockage local ----------
-  const DEFAULT_SETTINGS = { timer: 0, area: 'paris', arr: 11, modes: { blink: false, mono: false, nozoom: false, nolabels: false } };
+  let storageRepaired = false;
+  let storageUnavailable = false;
   function load() {
-    try { return JSON.parse(localStorage.getItem(STORE_KEY)) || {}; } catch { return {}; }
+    if (storageUnavailable) return null;
+    const { data, repaired } = readGameStorage(() => localStorage.getItem(STORE_KEY));
+    storageRepaired ||= repaired;
+    return data;
   }
-  const store = Object.assign({ days: {}, seen: [], best: 0 }, load());
-  store.settings = Object.assign({}, DEFAULT_SETTINGS, store.settings || {});
-  store.settings.modes = Object.assign({}, DEFAULT_SETTINGS.modes, store.settings.modes || {});
+  const store = load() ?? normalizeGameStorage({}).data;
   function save(changes) {
     Object.assign(store, load(), changes);
-    try { localStorage.setItem(STORE_KEY, JSON.stringify(store)); } catch { /* navigation privée */ }
+    try {
+      localStorage.setItem(STORE_KEY, JSON.stringify(store));
+    } catch {
+      storageUnavailable = true;
+    }
+  }
+  function reportStorageRepair() {
+    if (!storageRepaired) return;
+    toast('Certaines données locales étaient illisibles. Les données valides ont été conservées.');
+    storageRepaired = false;
   }
 
   // ---------- Images ----------
@@ -331,7 +343,7 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
     stopTimers();
     $('home-btn').disabled = false;
     setNotice();
-    store.days = load().days ?? store.days;
+    store.days = load()?.days ?? store.days;
     clearMap();
     setLabelsHidden(false);
     mountMap('slot-dock');
@@ -339,7 +351,7 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
     $('mode-label').textContent = '';
     renderSettings();
     showLobbyPair();
-    const recent = load().active ?? store.active;
+    const recent = (load() ?? store).active;
     $('resume-btn').hidden = recent?.key !== 'free';
 
     const today = parisDate();
@@ -374,6 +386,7 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
     }
     $('archive-details').hidden = !list.children.length;
     $('record').textContent = store.best ? 'Votre record : ' + fmtInt.format(store.best) + ' pts' : '';
+    reportStorageRepair();
   }
 
   /** Le slider de l'accueil : une vraie paire avant/après, qui se balance une fois pour inviter à glisser. */
@@ -404,7 +417,7 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
 
   // ---------- Démarrage ----------
   function startDaily(date) {
-    store.days = load().days ?? store.days;
+    store.days = load()?.days ?? store.days;
     const saved = store.days[date];
     game.kind = 'daily';
     game.date = date;
@@ -413,8 +426,9 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
     game.photos = dailyPhotos(date, photosById, saved?.ids);
     game.rounds = saved?.rounds?.slice() ?? [];
     game.index = game.rounds.length;
-    if (game.index >= ROUNDS) return finish(true);
-    startRound(saved?.progress);
+    if (game.index >= ROUNDS) finish(true);
+    else startRound(saved?.progress);
+    reportStorageRepair();
   }
   function startFree(photos, settings, challenge, opponent, saved) {
     if (photos.length < ROUNDS) {
@@ -428,11 +442,12 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
     game.photos = photos;
     game.rounds = saved?.rounds?.slice() ?? [];
     game.index = game.rounds.length;
-    if (game.index >= ROUNDS) return finish(true);
-    startRound(saved?.progress);
+    if (game.index >= ROUNDS) finish(true);
+    else startRound(saved?.progress);
+    reportStorageRepair();
   }
   function resumeFree() {
-    const saved = load().active ?? store.active;
+    const saved = (load() ?? store).active;
     if (saved?.key !== 'free') return;
     const photos = saved.ids.map((id) => photosById.get(id) ?? { id, unavailable: true });
     startFree(photos, saved.settings, false, null, saved);
@@ -678,7 +693,7 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
     else record();
   }
   function syncDaily() {
-    const saved = load().days?.[game.date];
+    const saved = load()?.days?.[game.date];
     if (!saved || saved.rounds.length <= game.rounds.length) return false;
     startDaily(game.date);
     toast('Votre partie a été avancée dans un autre onglet.');
@@ -784,7 +799,7 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
 
   // ---------- Fin ----------
   function persistProgress(inProgress = true) {
-    const latest = load();
+    const latest = load() ?? store;
     const record = {
       ids: game.photos.map(({ id }) => id),
       rounds: game.rounds,
@@ -801,7 +816,7 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
   function finish(replay) {
     stopTimers();
     const sum = total();
-    const latest = load();
+    const latest = load() ?? store;
     const changes = { best: Math.max(latest.best ?? store.best, sum) };
     if (!isDaily()) {
       if (!replay) changes.seen = (latest.seen ?? store.seen).concat(game.rounds.map((r) => r.id)).slice(-600);
@@ -1207,7 +1222,15 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
   fetch('photos.json', { signal: AbortSignal.timeout(12000) })
     .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
     .then((data) => {
-      if (data.photos.length < ROUNDS) throw new Error('Catalogue incomplet');
+      if (!Array.isArray(data?.photos) || data.photos.length < ROUNDS) throw new Error('Catalogue incomplet');
+      return data;
+    })
+    .catch(() => {
+      setStateOnLoadError('Impossible de charger le catalogue des photos.');
+      return null;
+    })
+    .then((data) => {
+      if (!data) return;
       imagePrefix = data.imagePrefix || imagePrefix;
       allPhotos = data.photos.map((p) => Object.assign(p, { arr: arrondissementNumber(p.place) }));
       photosById = new Map(allPhotos.map((p) => [p.id, p]));
@@ -1233,7 +1256,7 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
       if (params.has('defi')) {
         const challenge = parseChallenge(params);
         if (challenge) {
-          const saved = load().challenge;
+          const saved = (load() ?? store).challenge;
           startFree(challenge.photos, challenge.settings, true, challenge.opponent, saved?.key === location.search ? saved : null);
         } else {
           openLobby();
@@ -1247,6 +1270,6 @@ import { dailyPhotos, dayNumber, distanceMetres, isDailyDate, parisDate, parisMi
       openLobby();
       if (day) setNotice('Cette partie du jour n’est pas disponible.');
     })
-    .catch(() => setStateOnLoadError('Impossible de charger le catalogue des photos.'));
+    .catch(() => setStateOnLoadError('Impossible de démarrer Parisdle.'));
 
 })();
