@@ -35,6 +35,7 @@ import {
   Palette,
   Radius,
   Spacing,
+  TabBarClearance,
   Typography,
 } from '@/constants/theme';
 import { useAlbumReferences } from '@/hooks/use-album-references';
@@ -52,6 +53,7 @@ import {
 } from '@/services/official-publication';
 
 const FILTER_HINTS: Partial<Record<CapturePublicationStatus, string>> = {
+  draft: 'Gardées sur votre téléphone, pas encore envoyées. Touchez une photo, puis « Contribuer à l’Observatoire ».',
   received: 'Reçues par l’Observatoire. La modération peut prendre plusieurs jours ; Paris GO vous préviendra dès leur publication.',
   published: 'Visibles dans le relevé public de l’Observatoire. Touchez une photo, puis « Voir la fiche publique ».',
   uncertain: 'Envoi tenté sans confirmation. Vérifiez auprès de l’Observatoire avant tout nouvel envoi, pour éviter un doublon.',
@@ -80,6 +82,16 @@ export function FieldbookScreen() {
   const [statusFilter, setStatusFilter] = useState<CapturePublicationStatus | undefined>(
     isStatus(params.status) ? params.status : undefined,
   );
+  // Onglet toujours monté : un lien (alerte de publication, rappel de l'accueil) qui y mène avec
+  // un filtre doit l'appliquer même si l'écran était déjà ouvert.
+  const [linkedStatus, setLinkedStatus] = useState(params.status);
+  if (params.status !== linkedStatus) {
+    setLinkedStatus(params.status);
+    if (isStatus(params.status)) {
+      setStatusFilter(params.status);
+      setView('photos');
+    }
+  }
 
   const load = useCallback(async () => {
     setError(undefined);
@@ -87,7 +99,7 @@ export function FieldbookScreen() {
       setCaptures(await getSavedCaptures());
       setAlbumTitles(await albumTitleStore.list().catch(() => ({})));
     } catch {
-      setError('Le carnet n’a pas pu être ouvert. Réessayez.');
+      setError('Vos photos n’ont pas pu être ouvertes. Réessayez.');
     } finally {
       setLoading(false);
     }
@@ -181,7 +193,8 @@ export function FieldbookScreen() {
     [findDetail],
   );
   const statusCounts = useMemo(() => countPublicationStatuses(captures, findDetail), [captures, findDetail]);
-  const contributions = contributionSummary(statusCounts);
+  // Ici « à contribuer » compte : c'est ce que la pastille de l'onglet annonce.
+  const contributions = contributionSummary(statusCounts, { includeDraft: true });
   // Un filtre dont toutes les photos ont changé de statut (publiées entre-temps) ne laisse pas une grille vide.
   const activeFilter = statusFilter && statusCounts[statusFilter] > 0 ? statusFilter : undefined;
   const gridCaptures = activeFilter
@@ -243,18 +256,18 @@ export function FieldbookScreen() {
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="Carnet" variant="sheet" onClose={() => router.back()} />
+      <ScreenHeader kicker="Paris GO" title="Mes photos" />
       {menu.element}
 
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator color={Palette.parisBlue} />
-          <Text style={styles.status}>Ouverture du carnet…</Text>
+          <Text style={styles.status}>Ouverture de vos photos…</Text>
         </View>
       ) : error ? (
         <View style={styles.center}>
           <SymbolView name="exclamationmark.triangle.fill" size={30} tintColor={Palette.copper} />
-          <Text style={styles.emptyTitle}>Carnet indisponible</Text>
+          <Text style={styles.emptyTitle}>Photos indisponibles</Text>
           <Text style={styles.emptyCopy}>{error}</Text>
           <PrimaryButton label="Réessayer" onPress={() => void load()} style={styles.emptyAction} />
         </View>
@@ -264,7 +277,7 @@ export function FieldbookScreen() {
           <Image source={Illustrations.emptyFieldbook} style={styles.emptyIllustration} contentFit="contain" />
           <Text style={styles.emptyTitle}>{state.title}</Text>
           <Text style={styles.emptyCopy}>{state.description}</Text>
-          <PrimaryButton label="Choisir une photo de 1970" onPress={() => router.replace('/map')} style={styles.emptyAction} />
+          <PrimaryButton label="Choisir une photo de 1970" icon="arrow.right" onPress={() => router.navigate('/map')} style={styles.emptyAction} />
         </ScrollView>
       ) : (
         <ScrollView
@@ -311,7 +324,7 @@ export function FieldbookScreen() {
                     if (!nextPhoto) return;
                     router.push({ pathname: '/station/[id]', params: { id: nextPhoto.station.id } });
                   }}
-                  onFindOnMap={() => router.replace('/map')}
+                  onFindOnMap={() => router.navigate('/map')}
                 />
               ) : null}
               {albums.map((album) => (
@@ -375,13 +388,13 @@ export function FieldbookScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Palette.fog },
   center: { flex: 1, padding: Spacing.four, alignItems: 'center', justifyContent: 'center' },
-  emptyScroll: { flexGrow: 1, padding: Spacing.four, alignItems: 'center', justifyContent: 'center' },
+  emptyScroll: { flexGrow: 1, padding: Spacing.four, paddingBottom: TabBarClearance, alignItems: 'center', justifyContent: 'center' },
   status: { ...Typography.caption, marginTop: Spacing.two, color: Palette.inkSoft, fontFamily: Fonts.sans },
   emptyIllustration: { width: 160, height: 160 },
   emptyTitle: { ...Typography.title, marginTop: Spacing.three, color: Palette.ink, fontFamily: Fonts.display, fontWeight: '800', textAlign: 'center' },
   emptyCopy: { ...Typography.body, marginTop: Spacing.two, maxWidth: 320, textAlign: 'center', color: Palette.inkSoft, fontFamily: Fonts.sans },
   emptyAction: { marginTop: Spacing.four, alignSelf: 'stretch' },
-  list: { paddingHorizontal: Spacing.three, paddingTop: Spacing.one, paddingBottom: Spacing.six, gap: Spacing.three },
+  list: { paddingHorizontal: Spacing.three, paddingTop: Spacing.one, paddingBottom: TabBarClearance, gap: Spacing.three },
   summary: { ...Typography.body, color: Palette.inkSoft, fontFamily: Fonts.sans, fontWeight: '600' },
   filterHint: { ...Typography.caption, width: '100%', color: Palette.inkSoft, fontFamily: Fonts.sans },
   tileStatus: { position: 'absolute', top: Spacing.two, left: Spacing.two, maxWidth: '86%' },

@@ -26,7 +26,6 @@ import { StationCard } from '@/components/station-card';
 import { PRIVACY_POLICY_URL } from '@/constants/legal';
 import {
   Fonts,
-  HitSize,
   Kicker,
   Palette,
   Radius,
@@ -37,6 +36,8 @@ import {
 } from '@/constants/theme';
 
 import { useAlbums } from '@/hooks/use-albums';
+import { usePhotosAwaitingAction } from '@/hooks/use-photos-awaiting';
+import { awaitingActionLabel } from '@/services/official-publication';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { useStations } from '@/providers/stations-provider';
 
@@ -87,6 +88,7 @@ export function HomeScreen() {
 
   const [mission, ...others] = nearby;
   const { albums, titleFor } = useAlbums();
+  const awaiting = usePhotosAwaitingAction();
   const { width } = useWindowDimensions();
   const albumCardWidth = albums.length > 1 ? Math.min(300, width - 80) : width - Spacing.three * 2;
   const lastMonth = stats.monthlyActivity[stats.monthlyActivity.length - 1];
@@ -133,14 +135,11 @@ export function HomeScreen() {
               )}
             </View>
             <View style={styles.headerActions}>
-              <Pressable
-                accessibilityLabel="Ouvrir le carnet"
-                accessibilityRole="button"
-                onPress={() => router.push('/fieldbook')}
-                style={({ pressed }) => [styles.carnetButton, pressed && styles.pressed]}>
-                <SymbolView name="book.closed.fill" size={18} tintColor={Palette.ink} />
-                <Text style={styles.carnetText}>Carnet</Text>
-              </Pressable>
+              <IconButton
+                icon="info.circle"
+                accessibilityLabel="À propos de Paris GO"
+                onPress={() => router.push('/about')}
+              />
               <IconButton
                 icon={isPrecise ? 'location.fill' : 'location'}
                 accessibilityLabel={locating ? 'Recherche de votre position' : 'Utiliser ma position'}
@@ -163,6 +162,35 @@ export function HomeScreen() {
             </View>
           ) : null}
 
+          {/* Ce qui attend un geste passe avant tout le reste, mais tient sur une ligne. */}
+          {awaiting.total > 0 ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${awaitingActionLabel(awaiting.counts)}. Ouvrir Mes photos`}
+              onPress={() => {
+                void Haptics.selectionAsync();
+                router.navigate({
+                  pathname: '/photos',
+                  params: { status: awaiting.counts.uncertain ? 'uncertain' : 'draft' },
+                });
+              }}
+              style={({ pressed }) => [styles.awaiting, pressed && styles.pressedSoft]}>
+              <View style={styles.awaitingIcon}>
+                <SymbolView
+                  name={awaiting.counts.uncertain ? 'exclamationmark.circle.fill' : 'paperplane.fill'}
+                  size={17}
+                  tintColor={Palette.white}
+                />
+              </View>
+              <View style={styles.progressCopy}>
+                <Text style={styles.awaitingLabel}>{awaitingActionLabel(awaiting.counts)}</Text>
+                <Text style={styles.progressHint}>
+                  {awaiting.counts.uncertain ? 'Vérifiez avant tout nouvel envoi' : 'Les envoyer à l’Observatoire'}
+                </Text>
+              </View>
+              <SymbolView name="chevron.right" size={14} tintColor={Palette.inkSoft} />
+            </Pressable>
+          ) : null}
         </SafeAreaView>
 
         {mission ? (
@@ -200,9 +228,9 @@ export function HomeScreen() {
               <Text accessibilityRole="header" style={styles.sectionTitle}>Vos balades</Text>
               <Pressable
                 accessibilityRole="link"
-                onPress={() => router.push('/fieldbook')}
+                onPress={() => router.navigate('/photos')}
                 style={({ pressed }) => [styles.sectionLink, pressed && styles.pressedSoft]}>
-                <Text style={styles.sectionLinkText}>Carnet</Text>
+                <Text style={styles.sectionLinkText}>Mes photos</Text>
                 <SymbolView name="chevron.right" size={12} tintColor={Palette.go} />
               </Pressable>
             </View>
@@ -298,8 +326,9 @@ export function HomeScreen() {
 }
 
 const styles = StyleSheet.create({
-  carnetButton: { minHeight: HitSize, paddingHorizontal: Spacing.three, borderRadius: Radius.pill, backgroundColor: Palette.white, flexDirection: 'row', alignItems: 'center', gap: Spacing.two, ...Shadow.card },
-  carnetText: { ...Typography.body, color: Palette.ink, fontFamily: Fonts.sans, fontWeight: '700' },
+  awaiting: { marginTop: Spacing.three, minHeight: 64, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, borderRadius: Radius.large, backgroundColor: Palette.white, flexDirection: 'row', alignItems: 'center', gap: Spacing.twoHalf, ...Shadow.card },
+  awaitingIcon: { width: 36, height: 36, borderRadius: 18, backgroundColor: Palette.go, alignItems: 'center', justifyContent: 'center' },
+  awaitingLabel: { ...Typography.body, color: Palette.ink, fontFamily: Fonts.sans, fontWeight: '700' },
   progress: { marginHorizontal: Spacing.three, marginTop: Spacing.three, minHeight: 64, paddingVertical: Spacing.two, paddingHorizontal: Spacing.three, borderRadius: Radius.large, backgroundColor: Palette.white, flexDirection: 'row', alignItems: 'center', gap: Spacing.twoHalf, ...Shadow.card },
   progressIllustration: { width: 44, height: 44 },
   progressCopy: { flex: 1 },

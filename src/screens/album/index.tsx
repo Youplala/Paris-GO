@@ -250,9 +250,9 @@ export function AlbumScreen() {
       <SafeAreaView style={styles.center}>
         <SymbolView name="book.closed" size={30} tintColor={Palette.brass} />
         <Text style={styles.emptyTitle}>Balade introuvable</Text>
-        <Text style={styles.emptyCopy}>Ses photos ont peut-être été supprimées du carnet.</Text>
+        <Text style={styles.emptyCopy}>Ses photos ont peut-être été supprimées de Mes photos.</Text>
         <Pressable onPress={() => router.back()} style={styles.emptyButton}>
-          <Text style={styles.emptyButtonText}>Revenir au carnet</Text>
+          <Text style={styles.emptyButtonText}>Revenir à Mes photos</Text>
         </Pressable>
       </SafeAreaView>
     );
@@ -333,7 +333,7 @@ export function AlbumScreen() {
       ))}
 
       <View style={[styles.header, { paddingTop: insets.top + Spacing.two }]} pointerEvents="box-none">
-        <IconButton icon="chevron.left" variant="media" accessibilityLabel="Revenir au carnet" onPress={() => router.back()} />
+        <IconButton icon="chevron.left" variant="media" accessibilityLabel="Revenir à Mes photos" onPress={() => router.back()} />
         <View style={styles.titleBlock}>
           <Text style={styles.kicker} numberOfLines={1}>{day}</Text>
           <Text accessibilityRole="header" style={styles.title} numberOfLines={2}>{title}</Text>

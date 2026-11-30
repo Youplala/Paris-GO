@@ -8,8 +8,8 @@ export function getFieldbookViewState(captures: SavedCapture[]): FieldbookViewSt
   if (captures.length === 0) {
     return {
       kind: 'empty',
-      title: 'Votre carnet commence ici',
-      description: 'Les photos que vous refaites restent ici, sur votre téléphone.',
+      title: 'Pas encore de photo',
+      description: 'Refaites une photo de 1970 : elle s’ajoute ici toute seule, prête à être envoyée à l’Observatoire.',
     };
   }
   return { kind: 'filled', count: captures.length, captures };

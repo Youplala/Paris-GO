@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { capturePublicationStatus, contributionSummary, countPublicationStatuses, createPublicationMonitor, PUBLICATION_LABELS } from '../src/services/official-publication.ts';
+import { awaitingActionLabel, capturePublicationStatus, contributionSummary, countPublicationStatuses, createPublicationMonitor, photosAwaitingAction, PUBLICATION_LABELS } from '../src/services/official-publication.ts';
 
 const capture = { id: 'local-1', simulated: false, officialSubmission: 'confirmed', officialSubmissionId: '1abc' };
 const photo = { id: '1abc', hasRecapture: true, recaptureImage: 'public.jpg' };
@@ -64,4 +64,25 @@ test('les statuts se comptent par photo, sans démo, et se résument par priorit
   assert.deepEqual(contributionSummary(counts).map(item => item.label), ['1 à vérifier', '1 publiée', '10 en attente']);
   assert.deepEqual(contributionSummary({ draft: 3, uncertain: 0, received: 0, published: 2 }).map(item => item.label), ['2 publiées']);
   assert.deepEqual(Object.values(PUBLICATION_LABELS), ['À contribuer', 'Dépôt à vérifier', 'En attente de publication', 'Publiée']);
+});
+
+test('la pastille de Mes photos compte les photos à contribuer et les dépôts à vérifier, jamais les démos', () => {
+  const captures = [
+    { simulated: false },
+    { simulated: false },
+    { simulated: true },
+    { simulated: false, officialSubmission: 'uncertain' },
+    { simulated: false, officialSubmission: 'confirmed', officialSubmissionId: '1abc' },
+  ];
+  const counts = countPublicationStatuses(captures, () => undefined);
+  assert.equal(photosAwaitingAction(counts), 3);
+  assert.equal(awaitingActionLabel(counts), '2 photos à contribuer · 1 dépôt à vérifier');
+  assert.equal(awaitingActionLabel({ draft: 1, uncertain: 0, received: 4, published: 2 }), '1 photo à contribuer');
+  assert.equal(awaitingActionLabel({ draft: 0, uncertain: 0, received: 4, published: 2 }), '');
+});
+
+test('« à contribuer » n’apparaît dans le résumé que sur demande', () => {
+  const counts = { draft: 2, uncertain: 0, received: 1, published: 0 };
+  assert.deepEqual(contributionSummary(counts).map(item => item.status), ['received']);
+  assert.deepEqual(contributionSummary(counts, { includeDraft: true }).map(item => item.status), ['received', 'draft']);
 });

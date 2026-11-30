@@ -61,11 +61,30 @@ export function countPublicationStatuses(
   return counts;
 }
 
-/** Les statuts de contribution présents, dans l'ordre de priorité, sans « à contribuer ». */
-export function contributionSummary(counts: Record<CapturePublicationStatus, number>) {
+/**
+ * Les statuts de contribution présents, dans l'ordre de priorité. « À contribuer » n'y figure
+ * que sur demande : sur une couverture de balade, ce n'est pas une nouvelle.
+ */
+export function contributionSummary(
+  counts: Record<CapturePublicationStatus, number>,
+  options: { includeDraft?: boolean } = {},
+) {
   return PUBLICATION_STATUS_ORDER
-    .filter((status) => status !== 'draft' && counts[status] > 0)
+    .filter((status) => (options.includeDraft || status !== 'draft') && counts[status] > 0)
     .map((status) => ({ status, count: counts[status], label: publicationCountLabel(status, counts[status]) }));
+}
+
+/** Ce qui attend un geste de l'utilisateur : les photos à contribuer et les dépôts à vérifier. */
+export function photosAwaitingAction(counts: Record<CapturePublicationStatus, number>) {
+  return counts.draft + counts.uncertain;
+}
+
+/** « 2 photos à contribuer · 1 dépôt à vérifier » : le rappel de l'accueil, vide s'il n'y a rien à faire. */
+export function awaitingActionLabel(counts: Record<CapturePublicationStatus, number>) {
+  const parts: string[] = [];
+  if (counts.draft) parts.push(`${counts.draft} ${counts.draft > 1 ? 'photos' : 'photo'} à contribuer`);
+  if (counts.uncertain) parts.push(`${counts.uncertain} ${counts.uncertain > 1 ? 'dépôts' : 'dépôt'} à vérifier`);
+  return parts.join(' · ');
 }
 
 /** Vérifie uniquement les identifiants du relevé public ; aucune identité ni photo envoyée. */

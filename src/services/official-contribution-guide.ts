@@ -15,7 +15,7 @@ export const OFFICIAL_CONTRIBUTION_GUIDE = {
     },
     {
       text: 'Appuyez une seule fois sur Envoyer et attendez la confirmation de l’Observatoire.',
-      note: 'La modération peut prendre plusieurs jours. Le Carnet suit ensuite la publication. Si la confirmation manque, vérifiez avant de renvoyer.',
+      note: 'La modération peut prendre plusieurs jours. Mes photos suit ensuite la publication. Si la confirmation manque, vérifiez avant de renvoyer.',
     },
   ],
   action: 'C’est parti',

@@ -230,7 +230,7 @@ test('conserve les états structurés de préparation et la précision de positi
 test('expose des états de rendu explicites pour un carnet vide ou rempli', async () => {
   const empty = getFieldbookViewState([]);
   assert.equal(empty.kind, 'empty');
-  assert.equal(empty.title, 'Votre carnet commence ici');
+  assert.equal(empty.title, 'Pas encore de photo');
 
   const { store } = setup();
   const capture = await store.save({

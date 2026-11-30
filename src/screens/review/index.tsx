@@ -2,8 +2,9 @@ import * as Haptics from 'expo-haptics';
 import type { ImageSource } from 'expo-image';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { SymbolView } from '@/components/symbol';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ActivityIndicator,
   Pressable,
   ScrollView,
   Share,
@@ -29,7 +30,13 @@ import {
   referenceUriOf,
   validatedHistoricalReferenceUri,
 } from '@/services/camera-reference';
-import { getSavedCaptures, saveCapture, type SavedCapture } from '@/services/fieldbook';
+import {
+  addCaptureToLibrary,
+  deleteCapture,
+  getSavedCaptures,
+  saveCapture,
+  type SavedCapture,
+} from '@/services/fieldbook';
 import { capturePublicationStatus, type CapturePublicationStatus } from '@/services/official-publication';
 import { useStations } from '@/providers/stations-provider';
 import type { CaptureLocation } from '@/services/review-status';
@@ -140,10 +147,15 @@ export function ReviewScreen() {
       ? { latitude: latitudeValue, longitude: longitudeValue, precision: locationPrecision }
       : undefined;
 
+  // Une nouvelle prise (pas une photo rouverte depuis Mes photos) s'enregistre toute seule.
+  const isFresh = resumed !== '1' && !captureId;
+  const [freshCapture, setFreshCapture] = useState<SavedCapture>();
+
   const save = async () => {
     setSaving(true);
     setSaveError(undefined);
     try {
+      // Photos attend la fin de l'animation : sa demande d'autorisation ne la coupe pas.
       const { capture, savedToLibrary } = await saveCapture({
         stationId: id,
         stationName: detail?.name,
@@ -156,7 +168,8 @@ export function ReviewScreen() {
           ? { latitude: captureLocation.latitude, longitude: captureLocation.longitude }
           : undefined,
         locationPrecision: captureLocation?.precision,
-      });
+      }, { library: false });
+      setFreshCapture(capture);
       setInLibrary(savedToLibrary);
       setSavedCaptureUri(capture.imageUri);
       setSavedCaptureId(capture.id);
@@ -164,7 +177,7 @@ export function ReviewScreen() {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
       setSaved(true);
     } catch {
-      setSaveError('La photo n’a pas pu être ajoutée au carnet. Réessayez.');
+      setSaveError('La photo n’a pas pu être ajoutée à Mes photos.');
     } finally {
       setSaving(false);
     }
@@ -220,8 +233,47 @@ export function ReviewScreen() {
     ? formatContributorName(archiveMetadata.author)
     : undefined;
   const yearsApart = 2026 - (detail?.year ?? 1970);
-  // La fête n'a lieu qu'une fois, juste après la prise de vue ; jamais en rouvrant le carnet.
+  // La fête n'a lieu qu'une fois, juste après la prise de vue ; jamais en rouvrant Mes photos.
   const celebrate = resumed !== '1' && !celebrationDone;
+
+  // La photo ne doit jamais se perdre : elle est gardée dès l'arrivée, une seule fois, sans
+  // bouton à toucher. On laisse un instant à la fiche du lieu pour que la photo porte son nom.
+  const autoSaveStarted = useRef(false);
+  const [detailWaitOver, setDetailWaitOver] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setDetailWaitOver(true), 2500);
+    return () => clearTimeout(timer);
+  }, []);
+  useEffect(() => {
+    if (!isFresh || autoSaveStarted.current || (!detail && !detailWaitOver)) return;
+    autoSaveStarted.current = true;
+    void save();
+    // `save` lit les valeurs de la prise, figées à l'arrivée.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isFresh, detail, detailWaitOver]);
+
+  // Puis la copie facultative dans Photos, une fois l'animation terminée.
+  const libraryAsked = useRef(false);
+  useEffect(() => {
+    if (celebrate || !freshCapture || isSimulated || libraryAsked.current) return;
+    libraryAsked.current = true;
+    void addCaptureToLibrary(freshCapture)
+      .then(({ savedToLibrary }) => setInLibrary(savedToLibrary))
+      .catch(() => undefined);
+  }, [celebrate, freshCapture, isSimulated]);
+
+  // « Refaire » remplace la prise : sans cela, chaque essai laisserait un doublon dans Mes photos.
+  const retake = () => {
+    if (isFresh && savedCaptureId) void deleteCapture(savedCaptureId).catch(() => undefined);
+    router.back();
+  };
+
+  // « Plus tard » ferme la revue et le viseur : retour à la fiche du lieu.
+  const later = () => {
+    void Haptics.selectionAsync();
+    if (router.canDismiss()) router.dismiss(2);
+    else router.back();
+  };
 
   return (
     <View style={styles.screen}>
@@ -268,64 +320,62 @@ export function ReviewScreen() {
             </View>
           ) : null}
 
-          {saved ? (
-            <>
-              <Animated.View entering={FadeIn.duration(220)} style={styles.confirmation}>
-                <SymbolView name="checkmark.circle.fill" size={22} tintColor={Palette.lichenDeep} />
-                <Text style={styles.confirmationText}>
-                  {isSimulated
-                    ? 'Aperçu gardé dans le carnet. Aucune vraie photo n’a été prise.'
-                    : inLibrary
-                      ? 'Gardée dans votre carnet et dans Photos (Récents).'
-                      : 'Gardée dans votre carnet.'}
-                </Text>
-              </Animated.View>
-              {publicationStatus && publicationStatus !== 'draft' ? (
-                <PublicationStatusCard
-                  status={publicationStatus}
-                  trackable={Boolean(savedCapture?.officialSubmissionId)}
-                  onOpenPublic={() => {
-                    if (savedCapture?.officialSubmissionId) {
-                      router.push({ pathname: '/station/[id]', params: { id: savedCapture.officialSubmissionId } });
-                    }
-                  }}
-                  onVerify={openObservatoire}
-                />
-              ) : (
-                // La contribution vient après, et elle est facultative.
-                <View style={styles.contribute}>
-                  <PrimaryButton
-                    label="Contribuer à l’Observatoire"
-                    icon="paperplane.fill"
-                    variant="secondary"
-                    onPress={openObservatoire}
-                  />
-                  <Text style={styles.help}>Facultatif : vous vérifiez puis envoyez vous-même.</Text>
-                </View>
-              )}
-            </>
-          ) : (
-            <>
-              <PrimaryButton
-                label={isSimulated ? 'Garder l’aperçu' : 'Garder dans mon carnet'}
-                icon="checkmark"
-                loading={saving}
-                onPress={save}
-                style={styles.primary}
-              />
-              <Text style={styles.help}>
-                {isSimulated
-                  ? 'Mode démo : aucune vraie photo n’est prise.'
-                  : 'Elle reste sur votre téléphone. Une copie va dans Photos si vous l’autorisez.'}
-              </Text>
-            </>
-          )}
-          {saveError ? <Text style={styles.saveError}>{saveError}</Text> : null}
+          <SaveStatus
+            saving={saving || (isFresh && !saved && !saveError)}
+            saved={saved}
+            error={saveError}
+            simulated={isSimulated}
+            inLibrary={inLibrary}
+            onRetry={() => void save()}
+          />
 
-          <Pressable onPress={() => router.back()} style={({ pressed }) => [styles.retake, pressed && styles.pressed]}>
-            <SymbolView name="camera.rotate" size={17} tintColor={Palette.parisBlue} />
-            <Text style={styles.retakeText}>Refaire la photo</Text>
-          </Pressable>
+          {publicationStatus && publicationStatus !== 'draft' ? (
+            <PublicationStatusCard
+              status={publicationStatus}
+              trackable={Boolean(savedCapture?.officialSubmissionId)}
+              onOpenPublic={() => {
+                if (savedCapture?.officialSubmissionId) {
+                  router.push({ pathname: '/station/[id]', params: { id: savedCapture.officialSubmissionId } });
+                }
+              }}
+              onVerify={openObservatoire}
+            />
+          ) : (
+            // La contribution vient ensuite : facultative, mais c'est l'action de l'écran.
+            <View style={styles.contribute}>
+              <PrimaryButton
+                label="Contribuer à l’Observatoire"
+                icon="paperplane.fill"
+                loading={saving}
+                disabled={!saved}
+                onPress={openObservatoire}
+              />
+              <Text style={styles.help}>Facultatif : vous vérifiez puis envoyez vous-même.</Text>
+            </View>
+          )}
+
+          <View style={styles.secondaryActions}>
+            {isFresh ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityHint="Votre photo reste dans Mes photos"
+                disabled={!saved}
+                onPress={later}
+                style={({ pressed }) => [styles.secondaryAction, !saved && styles.disabled, pressed && styles.pressed]}>
+                <SymbolView name="clock" size={17} tintColor={Palette.parisBlue} />
+                <Text style={styles.retakeText}>Plus tard</Text>
+              </Pressable>
+            ) : null}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint={isFresh ? 'Remplace cette photo par une nouvelle prise' : undefined}
+              disabled={saving}
+              onPress={retake}
+              style={({ pressed }) => [styles.secondaryAction, pressed && styles.pressed]}>
+              <SymbolView name="camera.rotate" size={17} tintColor={Palette.parisBlue} />
+              <Text style={styles.retakeText}>Refaire la photo</Text>
+            </Pressable>
+          </View>
         </View>
       </ScrollView>
       {celebrate && referenceImage && currentImage ? (
@@ -342,6 +392,49 @@ export function ReviewScreen() {
         <View style={[StyleSheet.absoluteFill, styles.celebrationWait]} />
       ) : null}
     </View>
+  );
+}
+
+/** Où en est la photo : en cours d'enregistrement, gardée, ou en échec avec un bouton pour réessayer. */
+function SaveStatus({ saving, saved, error, simulated, inLibrary, onRetry }: {
+  saving: boolean;
+  saved: boolean;
+  error?: string;
+  simulated: boolean;
+  inLibrary: boolean;
+  onRetry: () => void;
+}) {
+  if (error && !saving) {
+    return (
+      <View accessibilityLiveRegion="polite" style={styles.confirmation}>
+        <SymbolView name="exclamationmark.circle.fill" size={22} tintColor={Palette.go} />
+        <Text style={styles.confirmationText}>{error}</Text>
+        <Pressable accessibilityRole="button" hitSlop={8} onPress={onRetry} style={({ pressed }) => pressed && styles.pressed}>
+          <Text style={styles.retry}>Réessayer</Text>
+        </Pressable>
+      </View>
+    );
+  }
+  if (saving && !saved) {
+    return (
+      <View accessibilityLiveRegion="polite" style={styles.confirmation}>
+        <ActivityIndicator color={Palette.parisBlue} />
+        <Text style={[styles.confirmationText, styles.pending]}>Ajout à Mes photos…</Text>
+      </View>
+    );
+  }
+  if (!saved) return null;
+  return (
+    <Animated.View accessibilityLiveRegion="polite" entering={FadeIn.duration(220)} style={styles.confirmation}>
+      <SymbolView name="checkmark.circle.fill" size={22} tintColor={Palette.lichenDeep} />
+      <Text style={styles.confirmationText}>
+        {simulated
+          ? 'Aperçu ajouté à Mes photos. Aucune vraie photo n’a été prise.'
+          : inLibrary
+            ? 'Dans Mes photos et dans Photos (Récents).'
+            : 'Gardée dans Mes photos.'}
+      </Text>
+    </Animated.View>
   );
 }
 
@@ -396,7 +489,11 @@ const styles = StyleSheet.create({
   statusNote: { ...Typography.caption, color: Palette.inkSoft, fontFamily: Fonts.sans },
   help: { ...Typography.body, marginTop: Spacing.twoHalf, color: Palette.inkSoft, fontFamily: Fonts.sans, textAlign: 'center' },
   saveError: { ...Typography.body, marginTop: Spacing.two, color: Palette.go, fontFamily: Fonts.sans, fontWeight: '700', textAlign: 'center' },
-  retake: { minHeight: 52, marginTop: Spacing.three, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.two },
+  secondaryActions: { marginTop: Spacing.two, flexDirection: 'row', justifyContent: 'center', gap: Spacing.four },
+  secondaryAction: { minHeight: 52, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.two },
+  disabled: { opacity: 0.4 },
+  pending: { color: Palette.inkSoft, fontWeight: '600' },
+  retry: { ...Typography.body, color: Palette.go, fontFamily: Fonts.sans, fontWeight: '800' },
   retakeText: { ...Typography.body, color: Palette.parisBlue, fontFamily: Fonts.sans, fontWeight: '700' },
   pressed: { opacity: 0.7 },
 });
