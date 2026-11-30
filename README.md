@@ -63,6 +63,31 @@ EXPO_PUBLIC_OFFICIAL_SUBMISSION_FIXTURE=1 npx expo start --dev-client --clear
 La fixture affiche explicitement « TEST LOCAL », ne fait aucune requête et ne peut pas être activée
 dans un build de production.
 
+Pour tester également un vrai transfert HTTP, les doubles appuis et les réponses lentes/500,
+un serveur de recette peut recevoir deux images synthétiques sur la boucle locale uniquement :
+
+```bash
+node --experimental-strip-types scripts/official-submission-fixture-server.mjs
+# Dans un autre terminal :
+EXPO_PUBLIC_OFFICIAL_SUBMISSION_FIXTURE=1 EXPO_PUBLIC_OFFICIAL_SUBMISSION_FIXTURE_SERVER=1 npx expo start --dev-client
+# Android : rediriger aussi le port local du serveur
+adb reverse tcp:8791 tcp:8791
+```
+
+Ouvrir `reprise://official-submit?id=fixture-e2e&simulated=1&latitude=48.856614&longitude=2.352222&fixtureScenario=success`
+dans le simulateur. Les scénarios `http500` et `slow` simulent respectivement une erreur et un reçu
+après 50 secondes. Renseigner une identité fictive et accepter le règlement dans la recette.
+`http://127.0.0.1:8791/__stats` expose les compteurs et les contrôles de préremplissage sans noms,
+adresses e-mail ni contenu des fichiers. Ce mode bloque la navigation vers la production et ne relaie
+aucun envoi. Retirer les deux variables pour revenir au vrai formulaire officiel.
+
+Le Carnet conserve le résultat du dépôt et, si le reçu le fournit, son identifiant officiel.
+À l’ouverture et au retour dans l’app, il recherche cet identifiant exact dans le relevé public
+actualisé. Une photo publiée déclenche une alerte locale une seule fois avec accès à sa fiche.
+La modération peut prendre plusieurs jours et le relevé peut arriver plus tard : une absence
+n’est pas un refus. Les anciens dépôts sans identifiant et les réponses incertaines ne sont pas
+rapprochés par nom, e-mail ou coordonnées. Le suivi reste sur le téléphone, sans compte ni notification push.
+
 ### Captures App Store
 
 L’éditeur des captures marketing iPhone vit dans un projet séparé afin de ne pas mélanger ses

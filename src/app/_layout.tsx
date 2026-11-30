@@ -7,6 +7,7 @@ import { LogBox, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AnimatedSplash } from '@/components/animated-splash';
+import { PublicationNotifier } from '@/components/publication-notifier';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { StationsProvider } from '@/providers/stations-provider';
 import { OnboardingScreen } from '@/screens/onboarding';
@@ -70,6 +71,7 @@ export default function RootLayout() {
       <ThemeProvider value={navigationTheme}>
         <View style={{ flex: 1 }}>
           <StationsProvider>
+            {onboardingComplete && !showAnimatedSplash ? <PublicationNotifier /> : null}
             {onboardingComplete === null ? (
               <View style={{ flex: 1, backgroundColor: theme.background }} />
             ) : onboardingComplete ? (

@@ -48,6 +48,51 @@ function setup(initial = null) {
   return { copied, files, storage, getValue: () => value, removed, store };
 }
 
+test('le carnet conserve le résultat incertain puis confirmé après relecture et préparation des photos', async () => {
+  const { store } = setup();
+  const capture = await store.save({ stationId: '1', frameIndex: 0, imageUri: 'file:///cache/legacy.jpg', simulated: false });
+  await store.update(capture.id, { officialSubmission: 'uncertain' });
+  assert.equal((await store.list())[0].officialSubmission, 'uncertain');
+  await store.update(capture.id, { officialSubmission: 'confirmed' });
+  await store.update(capture.id, { preparation: { current: { ready: true }, reference: { ready: true } } });
+  assert.equal((await store.list())[0].officialSubmission, 'confirmed');
+});
+
+test('une écriture lente de tentative ne peut pas écraser un reçu confirmé', async () => {
+  const { storage, store } = setup();
+  const capture = await store.save({ stationId: '1', frameIndex: 0, imageUri: 'file:///cache/legacy.jpg', simulated: false });
+  const write = storage.setItem;
+  let release;
+  let started;
+  const waiting = new Promise(resolve => { started = resolve; });
+  storage.setItem = async (key, value) => {
+    if (JSON.parse(value)[0]?.officialSubmission === 'uncertain') {
+      started();
+      await new Promise(resolve => { release = resolve; });
+    }
+    await write(key, value);
+  };
+  const attempt = store.update(capture.id, { officialSubmission: 'uncertain' });
+  await waiting;
+  const receipt = store.update(capture.id, { officialSubmission: 'confirmed' });
+  await new Promise(resolve => setImmediate(resolve));
+  release();
+  await Promise.all([attempt, receipt]);
+  assert.equal((await store.list())[0].officialSubmission, 'confirmed');
+});
+
+test('le suivi conserve l’identifiant et la notification après réouverture, sans marquer un nouveau dépôt à tort', async () => {
+  const { store } = setup();
+  const capture = await store.save({ stationId: '1', frameIndex: 0, imageUri: 'file:///cache/legacy.jpg', simulated: false });
+  await store.update(capture.id, { officialSubmission: 'confirmed', officialSubmissionId: 'official-1' });
+  assert.equal((await store.list())[0].officialSubmissionId, 'official-1');
+  assert.equal(await store.update(capture.id, { officialPublicationNotified: true }, 'obsolete-id'), undefined);
+  assert.equal((await store.list())[0].officialPublicationNotified, false);
+  await store.update(capture.id, { officialPublicationNotified: true }, 'official-1');
+  assert.equal((await store.list())[0].officialPublicationNotified, true);
+  assert.equal(await store.update(capture.id, { officialPublicationNotified: true }, 'official-1'), undefined);
+});
+
 test('copie la capture dans Documents avant de créer le brouillon', async () => {
   const { copied, getValue, store } = setup();
   const capture = await store.save({

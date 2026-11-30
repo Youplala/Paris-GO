@@ -22,6 +22,11 @@ export type SavedCapture = {
   coordinate?: { latitude: number; longitude: number };
   locationPrecision?: 'precise' | 'approximate';
   preparation: CapturePreparation;
+  /** Seul le reçu officiel confirme le dépôt. */
+  officialSubmission?: 'uncertain' | 'confirmed';
+  /** Identifiant public extrait du reçu officiel, jamais déduit de l'identité. */
+  officialSubmissionId?: string;
+  officialPublicationNotified?: boolean;
   createdAt: string;
 };
 
@@ -109,6 +114,11 @@ function normalize(raw: unknown): SavedCapture | undefined {
       current: normalizePreparation(preparation?.current, Boolean(capture.assetId)),
       reference: normalizePreparation(preparation?.reference),
     },
+    officialSubmission: capture.officialSubmission === 'uncertain' || capture.officialSubmission === 'confirmed'
+      ? capture.officialSubmission : undefined,
+    officialSubmissionId: typeof capture.officialSubmissionId === 'string' && /^[a-zA-Z0-9_-]+$/.test(capture.officialSubmissionId)
+      ? capture.officialSubmissionId : undefined,
+    officialPublicationNotified: capture.officialPublicationNotified === true,
     createdAt: capture.createdAt,
   };
 }
@@ -124,6 +134,7 @@ function decode(value: string | null): unknown[] {
 }
 
 export function createFieldbookStore({ storage, files, now = () => new Date() }: StoreDependencies) {
+  let updateQueue: Promise<unknown> = Promise.resolve();
   const write = (captures: SavedCapture[]) =>
     storage.setItem(FIELD_BOOK_KEY, JSON.stringify(captures));
 
@@ -213,16 +224,25 @@ export function createFieldbookStore({ storage, files, now = () => new Date() }:
     return capture;
   };
 
-  const update = async (
+  const update = (
     id: string,
-    patch: Partial<Pick<SavedCapture, 'assetId' | 'preparation'>>,
+    patch: Partial<Pick<SavedCapture, 'assetId' | 'preparation' | 'officialSubmission' | 'officialSubmissionId' | 'officialPublicationNotified'>>,
+    expectedOfficialSubmissionId?: string,
   ): Promise<SavedCapture | undefined> => {
-    const captures = await list();
-    const index = captures.findIndex((capture) => capture.id === id);
-    if (index < 0) return undefined;
-    captures[index] = { ...captures[index], ...patch };
-    await write(captures);
-    return captures[index];
+    // Un reçu rapide ne doit pas être écrasé par l'écriture encore en cours de la tentative.
+    const result = updateQueue.then(async () => {
+      const captures = await list();
+      const index = captures.findIndex((capture) => capture.id === id);
+      if (index < 0) return undefined;
+      if (expectedOfficialSubmissionId !== undefined && (
+        captures[index].officialSubmissionId !== expectedOfficialSubmissionId || captures[index].officialPublicationNotified
+      )) return undefined;
+      captures[index] = { ...captures[index], ...patch };
+      await write(captures);
+      return captures[index];
+    });
+    updateQueue = result.catch(() => undefined);
+    return result;
   };
 
   const remove = async (id: string): Promise<boolean> => {

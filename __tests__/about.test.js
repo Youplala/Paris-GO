@@ -14,6 +14,8 @@ it('ouvre les destinations publiques du développeur et du projet depuis À prop
   const open = jest.spyOn(Linking, 'openURL').mockResolvedValue(undefined);
   await act(async () => { renderer = create(<AboutScreen />); });
   for (const [label, url] of [
+    ['L’Observatoire et la campagne', 'https://observatoire-photo.paris/about'],
+    ['Règlement et mode d’emploi', 'https://observatoire-photo.paris/'],
     ['Contacter Élie', 'mailto:parisgo@eliebrosset.com'],
     ['GitHub d’Élie Brosset', 'https://github.com/Youplala'],
     ['LinkedIn d’Élie Brosset', 'https://www.linkedin.com/in/eliebrosset/'],

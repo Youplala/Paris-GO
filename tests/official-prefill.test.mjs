@@ -19,6 +19,19 @@ const payload = {
   postalCode: '75004',
 };
 
+test('le GPS préparé ne masque pas une adresse encore à préciser dans le même bloc', () => {
+  const { document } = runBridge(OFFICIAL_SUBMISSION_FIXTURE_HTML, { ...payload, address: undefined });
+  const latitude = document.querySelector('[name="element[geo][latitude]"]');
+  assert.equal(Boolean(latitude.closest('[data-paris-go-prefilled]')), false);
+});
+
+test('un texte de modération dans une aide cachée ne confirme jamais un dépôt', () => {
+  const html = OFFICIAL_SUBMISSION_FIXTURE_HTML.replace('</body>',
+    '<div class="modal" style="display:none">Votre contribution est en attente de modération.</div></body>');
+  const { messages } = runBridge(html);
+  assert.equal(messages.some(message => message.type === 'success'), false);
+});
+
 function injectBridge(window, document, input, setTimeout = () => 1) {
   new Function(
     'window',

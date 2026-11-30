@@ -31,6 +31,7 @@ jest.mock('@/services/album-title-store', () => ({
   albumTitleStore: { list: async () => ({ '2026-07-14': 'Autour du Champ-de-Mars' }) },
 }));
 const mockStations = {
+  refresh: jest.fn(async () => undefined),
   findDetail: () => ({ kind: 'archive-1970', year: 1970, archiveLinks: [], archiveMetadata: [], images: [] }),
   findStation: () => ({ frameCount: 32 }),
   stations: [{
@@ -47,7 +48,10 @@ jest.mock('react-native-safe-area-context', () => {
 const { FieldbookScreen } = require('@/screens/fieldbook');
 
 let renderer;
-beforeEach(() => { mockCaptures = defaultCaptures(); });
+beforeEach(() => {
+  mockCaptures = defaultCaptures();
+  mockStations.findDetail = () => ({ kind: 'archive-1970', year: 1970, archiveLinks: [], archiveMetadata: [], images: [] });
+});
 afterEach(async () => { if (renderer) await act(async () => renderer.unmount()); mockPush.mockClear(); });
 const texts = () => renderer.root.findAllByType(Text).map((node) => [].concat(node.props.children).join(''));
 
@@ -108,4 +112,19 @@ it('une seule photo aujourd’hui : pas de balade, mais la 2ᵉ photo la plus pr
     && (node.props.accessibilityLabel ?? '').startsWith('Ajouter une deuxième photo'));
   await act(async () => add.props.onPress());
   expect(mockPush).toHaveBeenCalledWith({ pathname: '/station/[id]', params: { id: '14s' } });
+});
+
+it('distingue le dépôt reçu de la publication et ouvre la fiche officielle correspondante', async () => {
+  mockCaptures = [
+    { ...capture('reçue', '2026-07-14T09:00:00Z'), officialSubmission: 'confirmed', officialSubmissionId: 'pending-id' },
+    { ...capture('publiée', '2026-07-14T10:00:00Z'), officialSubmission: 'confirmed', officialSubmissionId: 'public-id' },
+  ];
+  mockStations.findDetail = id => id === 'public-id' ? { id, hasRecapture: true, recaptureImage: 'public.jpg' } : undefined;
+  await act(async () => { renderer = create(<FieldbookScreen />); });
+  expect(texts()).toEqual(expect.arrayContaining(['Suivi des contributions', 'Reçue · en attente de publication', 'Publiée sur l’Observatoire']));
+  const row = renderer.root.findAll(node => typeof node.props.onPress === 'function'
+    && node.props.accessibilityRole === 'button'
+    && node.findAllByType(Text).some(text => text.props.children === 'Publiée sur l’Observatoire'))[0];
+  await act(async () => row.props.onPress());
+  expect(mockPush).toHaveBeenCalledWith({ pathname: '/station/[id]', params: { id: 'public-id' } });
 });

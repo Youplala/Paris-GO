@@ -1,7 +1,7 @@
 import { Image } from 'expo-image';
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import { SymbolView } from 'expo-symbols';
+import { SymbolView } from '@/components/symbol';
 import { useCallback, useMemo, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import {
@@ -41,6 +41,7 @@ import type { AlbumTitles } from '@/services/album-titles';
 import { albumDayKey, defaultAlbumTitle, formatWalkDistance, groupCapturesIntoAlbums, suggestNextPhoto, walkDistanceMeters } from '@/services/albums';
 import { deleteCapture, getSavedCaptures, type SavedCapture } from '@/services/fieldbook';
 import { getFieldbookViewState } from '@/services/fieldbook-view-state';
+import { capturePublicationStatus, PUBLICATION_LABELS } from '@/services/official-publication';
 
 const dateFormat = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -152,7 +153,13 @@ export function FieldbookScreen() {
   };
 
   const state = getFieldbookViewState(captures);
-  const { findStation, stations } = useStations();
+  const { findStation, findDetail, stations, refresh, refreshing } = useStations();
+  const contributions = captures.filter((capture) => capturePublicationStatus(capture, findDetail) !== 'draft');
+  const openContribution = (capture: SavedCapture) => {
+    if (capturePublicationStatus(capture, findDetail) === 'published' && capture.officialSubmissionId) {
+      router.push({ pathname: '/station/[id]', params: { id: capture.officialSubmissionId } });
+    } else resumeSubmission(capture);
+  };
   const badges = useMemo(
     () => computeBadges(captures, (stationId) => findStation(stationId)?.frameCount),
     [captures, findStation],
@@ -179,9 +186,10 @@ export function FieldbookScreen() {
 
   const openMenu = (capture: SavedCapture) => {
     void Haptics.selectionAsync();
+    const status = capturePublicationStatus(capture, findDetail);
     const actions = [
       { label: 'Comparer avec la photo d’archive', run: () => compare(capture) },
-      { label: 'Contribuer à l’Observatoire', run: () => resumeSubmission(capture) },
+      { label: status === 'published' ? 'Voir ma photo publiée' : status === 'received' ? 'Voir le dépôt reçu' : status === 'uncertain' ? 'Vérifier le dépôt' : 'Contribuer à l’Observatoire', run: () => openContribution(capture) },
       { label: 'Partager', run: () => void share(capture) },
       { label: 'Supprimer', run: () => confirmDelete(capture), destructive: true },
     ];
@@ -240,6 +248,23 @@ export function FieldbookScreen() {
       ) : (
         <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
           <Text style={styles.summary}>{summary}</Text>
+
+          {contributions.length ? (
+            <View style={styles.contributions}>
+              <Text style={styles.tileTitle}>Suivi des contributions</Text>
+              <Text style={styles.tileMeta}>La modération peut prendre plusieurs jours. Le relevé public peut être actualisé après la publication ; une absence n’indique pas un refus.</Text>
+              {contributions.map((capture) => (
+                <Pressable key={capture.id} accessibilityRole="button" onPress={() => openContribution(capture)} style={styles.contribution}>
+                  <Text style={styles.tileTitle}>{references.get(capture.id)?.label ?? capture.stationName ?? 'Ma photo'}</Text>
+                  <Text style={styles.contributionStatus}>{PUBLICATION_LABELS[capturePublicationStatus(capture, findDetail)]}</Text>
+                  {capture.officialSubmission === 'confirmed' && !capture.officialSubmissionId ? (
+                    <Text style={styles.tileMeta}>Identifiant absent du reçu : suivi automatique indisponible pour ce dépôt.</Text>
+                  ) : null}
+                </Pressable>
+              ))}
+              <PrimaryButton label={refreshing ? 'Vérification…' : 'Actualiser le suivi'} onPress={() => { if (!refreshing) void refresh(); }} />
+            </View>
+          ) : null}
 
           {state.count > 0 ? (
             <View style={styles.segment}>
@@ -305,6 +330,7 @@ export function FieldbookScreen() {
                     </View>
                     <Text style={styles.tileTitle} numberOfLines={2}>{reference?.label ?? capture.stationName ?? `Point ${capture.stationId}`}</Text>
                     <Text style={styles.tileMeta} numberOfLines={1}>{formatDate(capture.createdAt)}</Text>
+                    {capturePublicationStatus(capture, findDetail) !== 'draft' ? <Text style={styles.contributionStatus}>{PUBLICATION_LABELS[capturePublicationStatus(capture, findDetail)]}</Text> : null}
                   </Pressable>
                 );
               })}
@@ -330,6 +356,9 @@ const styles = StyleSheet.create({
   emptyAction: { marginTop: Spacing.four, alignSelf: 'stretch' },
   list: { paddingHorizontal: Spacing.three, paddingTop: Spacing.one, paddingBottom: Spacing.six, gap: Spacing.three },
   summary: { ...Typography.body, color: Palette.inkSoft, fontFamily: Fonts.sans, fontWeight: '600' },
+  contributions: { padding: Spacing.two, gap: Spacing.two, backgroundColor: Palette.white, borderRadius: Radius.medium },
+  contribution: { paddingVertical: Spacing.one, borderTopWidth: 1, borderTopColor: Palette.blueMist },
+  contributionStatus: { ...Typography.caption, fontFamily: Fonts.sans, fontWeight: '700', color: Palette.parisBlue },
   segment: {},
   albums: { gap: Spacing.three },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.twoHalf },
