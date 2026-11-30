@@ -1,5 +1,6 @@
 import { Platform, Share as NativeShare } from 'react-native';
-import Share from 'react-native-share';
+
+type NativeShareModule = { open: (options: Record<string, unknown>) => Promise<unknown> };
 
 export type ShareRepriseInput = {
   title: string;
@@ -12,14 +13,31 @@ export type ShareRepriseInput = {
 
 const fileUrl = (uri: string) => (/^(file|content):\/\//.test(uri) ? uri : `file://${uri}`);
 
+let shareModule: NativeShareModule | null | undefined;
+/**
+ * react-native-share est natif : absent d'Expo Go, son chargement lève une erreur. On le charge
+ * à la demande et l'app continue sans lui.
+ */
+function loadShareModule(): NativeShareModule | null {
+  if (shareModule !== undefined) return shareModule;
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    shareModule = (require('react-native-share') as { default: NativeShareModule }).default;
+  } catch {
+    shareModule = null;
+  }
+  return shareModule;
+}
+
 /**
  * Un seul geste : l'image, le texte et le lien partent ensemble dans la feuille de partage du
  * système. C'est l'app choisie qui décide ce qu'elle garde (Instagram ne garde que l'image).
  */
 export async function shareReprise({ title, message, imageUri, mimeType = 'image/jpeg' }: ShareRepriseInput) {
-  if (imageUri) {
+  const module = imageUri ? loadShareModule() : null;
+  if (imageUri && module) {
     try {
-      await Share.open({
+      await module.open({
         url: fileUrl(imageUri),
         type: mimeType,
         message,
@@ -29,8 +47,13 @@ export async function shareReprise({ title, message, imageUri, mimeType = 'image
       });
       return;
     } catch {
-      // Image illisible ou module indisponible : on partage au moins le texte et le lien.
+      // Image illisible : on partage au moins le texte et le lien.
     }
   }
-  await NativeShare.share(Platform.OS === 'ios' ? { message } : { title, message });
+  // Sans le module (Expo Go), iOS sait encore joindre le fichier au texte ; Android, le texte seul.
+  await NativeShare.share(
+    Platform.OS === 'ios'
+      ? { message, ...(imageUri ? { url: fileUrl(imageUri) } : {}) }
+      : { title, message },
+  );
 }

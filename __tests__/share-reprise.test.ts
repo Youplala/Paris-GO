@@ -51,7 +51,9 @@ describe('shareReprise', () => {
     const nativeShare = jest.spyOn(NativeShare, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
     await shareReprise({ title: 'Lieu', message: 'Texte', imageUri: 'file:///tmp/card.jpg' });
     expect(nativeShare).toHaveBeenCalledWith(
-      Platform.OS === 'ios' ? { message: 'Texte' } : { title: 'Lieu', message: 'Texte' },
+      Platform.OS === 'ios'
+        ? { message: 'Texte', url: 'file:///tmp/card.jpg' }
+        : { title: 'Lieu', message: 'Texte' },
     );
   });
 });
