@@ -15,6 +15,7 @@ import {
   AppState,
   Linking,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -44,7 +45,9 @@ import { useCameraLenses } from '@/hooks/use-camera-lenses';
 import { useImageAspectRatio } from '@/hooks/use-image-aspect-ratio';
 import { useStationDetail } from '@/hooks/use-station-detail';
 import { readGrantedCaptureLocation } from '@/services/capture-location';
-import { importPhoto, type ImportSource } from '@/services/photo-import';
+import { type ImportSource } from '@/services/photo-import';
+import { photoImportSession } from '@/services/photo-import-session';
+import { usePhotoImportSession } from '@/hooks/use-photo-import-session';
 import { useActionMenu } from '@/components/action-menu';
 import {
   historicalReferenceForFrame,
@@ -112,7 +115,12 @@ export function AlignmentScreen() {
   const isFocused = useIsFocused();
   const insets = useSafeAreaInsets();
   const cameraRef = useRef<CameraView>(null);
-  const { id, frame } = useLocalSearchParams<{ id: string; frame?: string }>();
+  const { id, frame, importStatus, importSource } = useLocalSearchParams<{
+    id: string; frame?: string; importStatus?: string; importSource?: string;
+  }>();
+  const importState = usePhotoImportSession();
+  const importing = importState.phase === 'picking';
+  const [recoveryStatus, setRecoveryStatus] = useState(importStatus);
   const { detail } = useStationDetail(id);
   const [permission, requestPermission, refreshPermission] = useCameraPermissions({ get: false });
   const permissionRefreshInFlight = useRef(false);
@@ -139,6 +147,7 @@ export function AlignmentScreen() {
   const [archiveVisible, setArchiveVisible] = useState(true);
   const [gestureHintVisible, setGestureHintVisible] = useState(true);
   const [capturing, setCapturing] = useState(false);
+  const busy = capturing || importing;
   const [cameraReady, setCameraReady] = useState(false);
   const [captureError, setCaptureError] = useState<string>();
   const [failedReferenceKey, setFailedReferenceKey] = useState<string>();
@@ -424,6 +433,7 @@ export function AlignmentScreen() {
 
   // Une photo déjà prise (appareil photo, photothèque, fichiers) suit le même chemin qu'une prise.
   const importFrom = async (source: ImportSource) => {
+    if (busy) return;
     if (!referenceImage || referenceImageFailed) {
       setCaptureError(
         archiveImagesLoading
@@ -433,35 +443,14 @@ export function AlignmentScreen() {
       return;
     }
     setCaptureError(undefined);
-    try {
-      const picked = await importPhoto(source);
-      if (!picked) return;
-      setCapturing(true);
-      authorizeOfficialCapture(id ?? '', picked.uri);
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      router.push({
-        pathname: '/capture-review',
-        params: {
-          id: id ?? '',
-          frame: String(frameIndex),
-          referenceUri: referenceUriOf(referenceImage) ?? '',
-          uri: picked.uri,
-          simulated: '0',
-          imported: '1',
-          takenAt: picked.takenAt ?? '',
-          // Le GPS de la photo dit où elle a été prise ; la position du téléphone maintenant, rien.
-          latitude: picked.coordinate ? String(picked.coordinate.latitude) : '',
-          longitude: picked.coordinate ? String(picked.coordinate.longitude) : '',
-          locationPrecision: picked.coordinate ? 'precise' : '',
-        },
-      });
-    } catch {
-      setCaptureError('Cette image n’a pas pu être importée. Essayez-en une autre.');
-    } finally {
-      setCapturing(false);
-    }
+    setRecoveryStatus(undefined);
+    router.setParams({ importStatus: '', importSource: '' });
+    await photoImportSession.start(source, {
+      stationId: id ?? '', frameIndex, referenceUri: referenceUriOf(referenceImage),
+    });
   };
   const openImport = () => {
+    if (busy) return;
     void Haptics.selectionAsync();
     importMenu.open('Importer une photo', [
       { label: 'Photothèque', run: () => void importFrom('library') },
@@ -469,12 +458,56 @@ export function AlignmentScreen() {
     ]);
   };
 
+  const closeAlignment = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  };
+  const recoveryNotice = recoveryStatus === 'interrupted' || recoveryStatus === 'failed' ? (
+    <View style={styles.recoveryNotice}>
+      <Text accessibilityLiveRegion="polite" style={styles.recoveryText}>
+        {recoveryStatus === 'interrupted'
+          ? 'L’import a été interrompu. La sélection n’a pas pu être récupérée. Vos photos déjà gardées sont conservées.'
+          : 'Cette image n’a pas pu être importée. Vos photos déjà gardées sont conservées.'}
+      </Text>
+      <Text style={styles.recoveryText}>{detail?.name ?? 'Votre mission'} · Photo {frameIndex + 1}</Text>
+      {!referenceImage || referenceImageFailed ? (
+        <Text style={styles.recoveryText}>
+          {archiveImagesLoading ? 'Chargement de la photographie historique…' : 'Archive indisponible. Revenez au secteur pour réessayer.'}
+        </Text>
+      ) : null}
+      <PrimaryButton
+        label="Réessayer l’import"
+        disabled={busy || !referenceImage || referenceImageFailed}
+        onPress={() => void importFrom(importSource === 'library' ? 'library' : 'files')}
+      />
+      <Pressable accessibilityRole="button" onPress={() => {
+        setRecoveryStatus(undefined);
+        router.setParams({ importStatus: '', importSource: '' });
+      }}>
+        <Text style={styles.recoveryDismiss}>Continuer sans importer</Text>
+      </Pressable>
+    </View>
+  ) : null;
+
   const shutterDisabled =
-    capturing ||
+    busy ||
     !referenceImage ||
     referenceImageFailed ||
     (Device.isDevice && !liveCamera) ||
     (liveCamera && !cameraReady);
+
+  if (recoveryNotice) {
+    return (
+      <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={styles.permissionScreen}>
+        <StatusBar style="light" />
+        <IconButton icon="xmark" variant="media" accessibilityLabel="Fermer le viseur" onPress={closeAlignment} />
+        <ScrollView contentContainerStyle={styles.recoveryContent}>
+          {referenceImage ? <Image source={referenceImage} style={styles.recoveryImage} contentFit="contain" /> : null}
+          {recoveryNotice}
+        </ScrollView>
+      </SafeAreaView>
+    );
+  }
 
   if (Device.isDevice && !permission?.granted) {
     const permissionLoading = permission === null;
@@ -482,7 +515,7 @@ export function AlignmentScreen() {
     return (
       <SafeAreaView edges={['top', 'bottom', 'left', 'right']} style={styles.permissionScreen}>
         <StatusBar style="light" />
-        <IconButton icon="xmark" variant="media" accessibilityLabel="Fermer le viseur" onPress={() => router.back()} />
+        <IconButton icon="xmark" variant="media" accessibilityLabel="Fermer le viseur" onPress={closeAlignment} />
         <View style={styles.permissionCard}>
           {permissionLoading ? (
             <ActivityIndicator color={Palette.brass} size="large" />
@@ -499,6 +532,7 @@ export function AlignmentScreen() {
                 ? 'Autorisez la caméra pour cadrer la rue d’aujourd’hui sur la photo de 1970.'
                 : 'L’accès à la caméra est refusé. Ouvrez les Réglages iOS et autorisez la caméra pour Paris GO.'}
           </Text>
+          {importing ? <ActivityIndicator accessibilityLabel="Import en cours" color={Palette.brass} /> : null}
           {!permissionLoading ? (
             <PrimaryButton
               label={canAskAgain ? 'Autoriser la caméra' : 'Ouvrir les Réglages'}
@@ -558,7 +592,7 @@ export function AlignmentScreen() {
   const closeButton = (
     <Pressable
       accessibilityLabel="Fermer le viseur"
-      onPress={() => router.back()}
+      onPress={closeAlignment}
       style={({ pressed }) => [styles.roundButton, pressed && styles.pressed]}>
       <SymbolView name="xmark" size={18} tintColor={Palette.white} />
     </Pressable>
@@ -597,7 +631,7 @@ export function AlignmentScreen() {
       accessibilityLabel="Importer une photo"
       accessibilityHint="Choisir une photo dans la photothèque ou les fichiers"
       accessibilityRole="button"
-      disabled={capturing}
+      disabled={busy}
       onPress={openImport}
       style={({ pressed }) => [styles.roundButton, pressed && styles.pressed]}>
       <SymbolView name="photo.on.rectangle" size={18} tintColor={Palette.white} />
@@ -615,7 +649,7 @@ export function AlignmentScreen() {
         pressed && styles.shutterPressed,
         shutterDisabled && styles.shutterDisabled,
       ]}>
-      {capturing ? (
+      {busy ? (
         <ActivityIndicator color={Palette.blueDeep} style={styles.shutterInner} />
       ) : (
         <View style={styles.shutterInner} />
@@ -940,6 +974,15 @@ export function AlignmentScreen() {
 }
 
 const styles = StyleSheet.create({
+  recoveryContent: { flexGrow: 1, justifyContent: 'center', maxWidth: 480, width: '100%', alignSelf: 'center' },
+  recoveryNotice: {
+    alignSelf: 'stretch',
+    padding: Spacing.two,
+    gap: Spacing.two,
+  },
+  recoveryImage: { width: '100%', height: 220 },
+  recoveryText: { ...Typography.body, color: Palette.white, textAlign: 'center' },
+  recoveryDismiss: { ...Typography.body, color: Palette.brass, textAlign: 'center', padding: Spacing.two },
   permissionScreen: {
     flex: 1,
     padding: Spacing.three,
