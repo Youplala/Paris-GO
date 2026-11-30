@@ -1,5 +1,6 @@
 import type { ImageSource } from 'expo-image';
 
+import { SITE_URL } from '@/constants/legal';
 import { archivePhotoKey } from '@/utils/archive-recaptures';
 
 const BHVP_ORIGIN = 'https://bibliotheques-specialisees.paris.fr';
@@ -10,7 +11,7 @@ const BHVP_ORIGIN = 'https://bibliotheques-specialisees.paris.fr';
  * générique, sans aucune donnée de l'utilisateur, suffit.
  */
 export const BHVP_REQUEST_HEADERS = {
-  'User-Agent': 'ParisGO/1.0 (+https://youplala.github.io/reprise/)',
+  'User-Agent': `ParisGO/1.0 (+${SITE_URL})`,
 } as const;
 
 /** Source d'image pour une URI transmise en texte (paramètre de route) : l'en-tête BHVP y est rétabli. */
