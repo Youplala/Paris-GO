@@ -424,7 +424,7 @@ export function OfficialSubmissionScreen() {
       const preparationId = LOCAL_FIXTURE_SERVER && isSimulated
         ? fixturePreparationId : imagePreparation.preparationId;
       const fileScript =
-        current && reference && preparationId
+        !unresolvedAttempt && !submissionAttempted.current && current && reference && preparationId
           ? buildObservatoireFileInjectionScript(
               { current, reference } as OfficialUploadFiles,
               preparationId,
@@ -528,6 +528,7 @@ export function OfficialSubmissionScreen() {
     submissionDocumentId.current = documentId;
     setSubmissionStatus('sending');
     setValidationMessage(undefined);
+    setImageError(undefined);
     if (captureId && !OFFICIAL_SUBMISSION_FIXTURE_ENABLED) void updateCaptureOfficialSubmission(captureId, 'uncertain').catch(() => undefined);
   };
 
@@ -554,11 +555,11 @@ export function OfficialSubmissionScreen() {
     }
     if (
       (message.type === 'files-ready' || message.type === 'files-error') &&
-      !isCurrentOfficialFileMessage(
+      (submissionAttempted.current || !isCurrentOfficialFileMessage(
         message,
         latestPreparationRequest.current,
         documentGenerationRef.current,
-      )
+      ))
     ) {
       return;
     }
@@ -646,7 +647,7 @@ export function OfficialSubmissionScreen() {
         referenceUri: trustedReferenceUri,
         stationId: id,
       });
-      if (!isCurrentOfficialPreparation(request, latestPreparationRequest.current)) return;
+      if (submissionAttempted.current || !isCurrentOfficialPreparation(request, latestPreparationRequest.current)) return;
       setImagePreparation(result);
       if (captureId && uri === authorizedCurrentUri) {
         await updateCapturePreparation(captureId, result.images).catch(() => undefined);
@@ -658,7 +659,7 @@ export function OfficialSubmissionScreen() {
         setAttachedFileCount(0);
       }
     } catch {
-      if (isCurrentOfficialPreparation(request, latestPreparationRequest.current)) {
+      if (!submissionAttempted.current && isCurrentOfficialPreparation(request, latestPreparationRequest.current)) {
         setImageError('La préparation a été interrompue. Les fichiers déjà prêts restent disponibles.');
       }
     } finally {
@@ -679,7 +680,7 @@ export function OfficialSubmissionScreen() {
   ]);
 
   useEffect(() => {
-    if (authorizationPending) return;
+    if (authorizationPending || submissionAttempted.current) return;
     const key = `${id}|${isSimulated ? 'simulated' : 'live'}|${uri ?? ''}|${trustedReferenceUri ?? ''}`;
     if (automaticPreparationKey.current === key) return;
     automaticPreparationKey.current = key;
@@ -708,7 +709,7 @@ export function OfficialSubmissionScreen() {
     }
     if (isSimulated || !uri || !trustedReferenceUri) return;
     void prepareImages(request);
-  }, [authorizationPending, id, isSimulated, prepareImages, trustedReferenceUri, uri]);
+  }, [authorizationPending, id, isSimulated, prepareImages, submissionStatus, trustedReferenceUri, uri]);
 
   const allowNavigation = (request: { url: string; isTopFrame?: boolean; navigationType?: string }) => {
     // Filet natif du dépôt à blanc (iOS) : aucune soumission de formulaire ne quitte la page.

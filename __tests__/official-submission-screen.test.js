@@ -171,3 +171,46 @@ it('un nouveau POST n’est permis qu’après la confirmation native de reprise
     expect(web().props.onShouldStartLoadWithRequest({ url, navigationType: 'formsubmit' })).toBe(true);
   } finally { alert.mockRestore(); }
 });
+
+it('garde les deux photos jointes et ignore files-error après le départ effectif', async () => {
+  await mount();
+  const ready = { type: 'files-ready', count: 2, files: ['reference', 'current'], preparationId: '1', documentId: '0' };
+  const error = { type: 'files-error', message: 'L’uploader officiel a changé.', preparationId: '1', documentId: '0' };
+  const thumbs = () => renderer.root.findAll(node => ['1970', '2026'].includes(node.props.label) && typeof node.props.state === 'string').map(node => node.props.state);
+  await act(async () => { message(ready); });
+  expect(thumbs()).toEqual(['attached', 'attached']);
+  await act(async () => { message({ type: 'submission-started', documentId: '0' }); });
+  await act(async () => { message(error); });
+  expect(text()).not.toContain(error.message);
+  expect(text()).toContain('Envoi en cours');
+  expect(thumbs()).toEqual(['attached', 'attached']);
+  await act(async () => { jest.advanceTimersByTime(45_000); message(error); });
+  expect(text()).toContain('Confirmation non reçue');
+  expect(text()).not.toContain(error.message);
+  expect(text()).not.toContain('Contribution reçue');
+});
+
+it('affiche la vraie erreur fichiers avant tentative et la vérifie de nouveau après reprise confirmée', async () => {
+  const { Alert } = require('react-native');
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  try {
+    await mount();
+    const error = { type: 'files-error', message: 'Contrat fichiers invalide avant envoi', preparationId: '1', documentId: '0' };
+    await act(async () => { message({ ...error, documentId: 'ancien' }); });
+    expect(text()).not.toContain(error.message);
+    await act(async () => { message(error); });
+    expect(text()).toContain(error.message);
+    await act(async () => { message({ type: 'files-ready', count: 2, files: ['reference', 'current'], preparationId: '1', documentId: '0' }); });
+    expect(text()).not.toContain(error.message);
+    await act(async () => { message({ type: 'submission-started', documentId: '0' }); });
+    await act(async () => { web().props.onHttpError({ nativeEvent: { url: 'https://observatoire-photo.paris/elements/add', statusCode: 500 } }); });
+    const retry = renderer.root.findAll(node => typeof node.props.onPress === 'function'
+      && node.findAllByType(Text).some(t => t.props.children === 'Recommencer après vérification'))[0];
+    await act(async () => { retry.props.onPress(); });
+    await act(async () => { await alert.mock.calls[0][2].find(button => button.text === 'J’ai vérifié : recommencer').onPress(); });
+    await act(async () => { web().props.onLoadStart({ nativeEvent: { url: 'https://observatoire-photo.paris/elements/add' } }); });
+    await act(async () => { message({ ...error, documentId: '1' }); });
+    expect(text()).toContain(error.message);
+    expect(text()).not.toContain('Contribution reçue');
+  } finally { alert.mockRestore(); }
+});
