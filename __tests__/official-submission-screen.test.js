@@ -6,6 +6,10 @@ const mockParams = { id: 'test', uri: 'file:///test.jpg', captureId: 'capture-te
 const mockStored = { current: undefined };
 const mockPersist = jest.fn(async () => undefined);
 const mockInject = jest.fn();
+jest.mock('@/services/official-submission-lifecycle', () => {
+  const actual = jest.requireActual('@/services/official-submission-lifecycle');
+  return { ...actual, buildOfficialSubmissionLifecycleScript: jest.fn(actual.buildOfficialSubmissionLifecycleScript) };
+});
 jest.mock('expo-router', () => ({ useLocalSearchParams: () => mockParams, useRouter: () => ({ back() {}, replace() {} }) }));
 jest.mock('@/hooks/use-bhvp-images', () => ({ useBhvpImages: () => ({ images: [] }) }));
 jest.mock('@/hooks/use-station-detail', () => ({ useStationDetail: () => ({ detail: undefined }) }));
@@ -35,11 +39,12 @@ jest.mock('react-native-webview', () => {
 });
 
 const { OfficialSubmissionScreen } = require('@/screens/official-submission');
+const { buildOfficialSubmissionLifecycleScript: lifecycle } = require('@/services/official-submission-lifecycle');
 let renderer;
 const web = () => renderer.root.findByType('mock-webview');
 const text = () => renderer.root.findAllByType(Text).map(node => [].concat(node.props.children).join('')).join('\n');
 const message = (value) => web().props.onMessage({ nativeEvent: { data: JSON.stringify(value) } });
-beforeEach(() => { jest.useFakeTimers(); mockStored.current = undefined; mockPersist.mockClear(); mockInject.mockClear(); });
+beforeEach(() => { jest.useFakeTimers(); mockStored.current = undefined; mockPersist.mockClear(); mockInject.mockClear(); lifecycle.mockClear(); });
 afterEach(async () => { if (renderer) await act(async () => renderer.unmount()); jest.useRealTimers(); });
 async function mount() {
   await act(async () => { renderer = create(<OfficialSubmissionScreen />); });
@@ -108,4 +113,59 @@ it('un délai de réponse ne réactive pas l’envoi et un reçu tardif peut tou
   await act(async () => { web().props.onNavigationStateChange({ url, loading: false }); });
   await act(async () => { message({ type: 'success' }); });
   expect(text()).toContain('Contribution reçue');
+});
+
+it('autorise le premier POST puis verrouille le formulaire renvoyé avec une erreur 500', async () => {
+  await mount();
+  const url = 'https://observatoire-photo.paris/elements/add';
+  const post = () => web().props.onShouldStartLoadWithRequest({ url, navigationType: 'formsubmit', isTopFrame: true });
+  await act(async () => { message({ type: 'submission-started', documentId: '0' }); });
+  await act(async () => { expect(post()).toBe(true); });
+  await act(async () => { expect(post()).toBe(false); });
+  await act(async () => { web().props.onLoadStart({ nativeEvent: { url } }); });
+  await act(async () => { web().props.onHttpError({ nativeEvent: { url, statusCode: 500 } }); });
+  await act(async () => { web().props.onLoadEnd({ nativeEvent: { url } }); });
+  expect(text()).toContain('Confirmation non reçue');
+  expect(lifecycle).toHaveBeenLastCalledWith('1', true);
+  await act(async () => { expect(post()).toBe(false); });
+  // Une erreur dans ce nouveau formulaire ne suffit pas à autoriser un second dépôt.
+  mockPersist.mockClear();
+  await act(async () => { message({ type: 'form-error', message: 'Erreur du formulaire renvoyé' }); });
+  expect(text()).toContain('Confirmation non reçue');
+  expect(mockPersist).not.toHaveBeenCalled();
+  // La WebView reste montée : un vrai reçu tardif est encore autorisé et inspecté.
+  const receipt = 'https://observatoire-photo.paris/map#/fiche/element/late-receipt';
+  expect(web().props.onShouldStartLoadWithRequest({ url: receipt, navigationType: 'formsubmit' })).toBe(true);
+  await act(async () => { web().props.onNavigationStateChange({ url: receipt, loading: false }); });
+  await act(async () => { message({ type: 'success' }); });
+  expect(text()).toContain('Contribution reçue');
+});
+
+it('garde le premier POST si sa navigation arrive avant le message du bridge', async () => {
+  await mount();
+  const request = { url: 'https://observatoire-photo.paris/elements/add', navigationType: 'formsubmit' };
+  await act(async () => { expect(web().props.onShouldStartLoadWithRequest(request)).toBe(true); });
+  await act(async () => { message({ type: 'submission-started', documentId: '0' }); });
+  expect(mockPersist).toHaveBeenCalledTimes(1);
+  await act(async () => { expect(web().props.onShouldStartLoadWithRequest(request)).toBe(false); });
+});
+
+it('un nouveau POST n’est permis qu’après la confirmation native de reprise', async () => {
+  const { Alert } = require('react-native');
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  try {
+    await mount();
+    const url = 'https://observatoire-photo.paris/elements/add';
+    await act(async () => { message({ type: 'submission-started', documentId: '0' }); });
+    await act(async () => { web().props.onHttpError({ nativeEvent: { url, statusCode: 500 } }); });
+    expect(web().props.onShouldStartLoadWithRequest({ url, navigationType: 'formsubmit' })).toBe(false);
+    const retry = renderer.root.findAll(node => typeof node.props.onPress === 'function'
+      && node.findAllByType(Text).some(t => t.props.children === 'Recommencer après vérification'))[0];
+    expect(retry).toBeDefined();
+    await act(async () => { retry.props.onPress(); });
+    expect(text()).toContain('Confirmation non reçue');
+    await act(async () => { await alert.mock.calls[0][2].find(button => button.text === 'J’ai vérifié : recommencer').onPress(); });
+    expect(text()).not.toContain('Confirmation non reçue');
+    expect(web().props.onShouldStartLoadWithRequest({ url, navigationType: 'formsubmit' })).toBe(true);
+  } finally { alert.mockRestore(); }
 });

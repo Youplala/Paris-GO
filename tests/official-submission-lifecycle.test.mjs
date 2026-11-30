@@ -95,3 +95,34 @@ test('checkAndSend ne soumet jamais le login caché avec le dépôt, quel que so
     assert.deepEqual(messages, [{ type: 'submission-started', documentId: '8' }]);
   }
 });
+
+test('un nouveau document conserve la tentative non résolue, une réinjection ne la rouvre pas', () => {
+  const sent = [], messages = [];
+  const page = (documentId, unresolved) => {
+    const listeners = {};
+    const window = {
+      HTMLFormElement: { prototype: { submit() { sent.push(documentId); } } },
+      ReactNativeWebView: { postMessage: value => messages.push(JSON.parse(value)) },
+      addEventListener() {},
+    };
+    const document = { addEventListener: (name, handler) => { listeners[name] = handler; } };
+    const form = { matches: () => true };
+    const inject = blocked => Function('window', 'document', buildOfficialSubmissionLifecycleScript(documentId, blocked))(window, document);
+    inject(unresolved);
+    return { window, form, listeners, inject, submit: () => window.HTMLFormElement.prototype.submit.call(form) };
+  };
+  const first = page('1', false);
+  first.submit(); first.submit();
+  const after500 = page('2', true);
+  after500.submit();
+  after500.inject(false);
+  after500.submit();
+  let blocked = false;
+  after500.listeners.submit({ target: after500.form, preventDefault() { blocked = true; }, stopImmediatePropagation() {} });
+  assert.equal(blocked, true);
+  assert.deepEqual(sent, ['1']);
+  assert.deepEqual(messages, [{ type: 'submission-started', documentId: '1' }]);
+  // Seul le natif, après confirmation humaine, monte un nouveau document déverrouillé.
+  page('3', false).submit();
+  assert.deepEqual(sent, ['1', '3']);
+});

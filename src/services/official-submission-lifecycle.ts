@@ -48,11 +48,16 @@ export function buildOfficialReceiptScript() {
  * GoGoCarto valide via checkAndSend puis jQuery appelle form.submit(), sans événement DOM
  * submit. Le verrou doit donc couvrir aussi cette méthode native. Il ne lance aucun envoi.
  */
-export function buildOfficialSubmissionLifecycleScript(documentId: string) {
+export function buildOfficialSubmissionLifecycleScript(documentId: string, unresolvedAttempt = false) {
   return `
     (() => {
-      if (window.__parisGoSubmissionGuard) return;
-      const guard = { sending: false };
+      if (window.__parisGoSubmissionGuard) {
+        // Une réinjection peut fermer le verrou, jamais annuler une tentative existante.
+        window.__parisGoSubmissionGuard.sending ||= ${unresolvedAttempt};
+        window.__parisGoSubmissionGuard.documentId = ${JSON.stringify(documentId)};
+        return;
+      }
+      const guard = { sending: ${unresolvedAttempt}, documentId: ${JSON.stringify(documentId)} };
       window.__parisGoSubmissionGuard = guard;
       const isOfficialForm = (form) => form?.matches?.('form[name="element"], form#fixture-form');
       // checkAndSend du site fait $("form").submit() : le login caché est sélectionné aussi.
@@ -63,7 +68,7 @@ export function buildOfficialSubmissionLifecycleScript(documentId: string) {
       const start = () => {
         if (guard.sending) return false;
         guard.sending = true;
-        send({ type: 'submission-started', documentId: ${JSON.stringify(documentId)} });
+        send({ type: 'submission-started', documentId: guard.documentId });
         return true;
       };
       const prototype = window.HTMLFormElement.prototype;
