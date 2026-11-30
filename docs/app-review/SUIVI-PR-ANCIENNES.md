@@ -61,13 +61,51 @@ Recommandation : rapprocher les critères déjà couverts, documenter le contrô
 investiguer tout échec local actuel avant de décider de la fermeture. Ne pas fermer #7 par simple
 association à la correction de publication.
 
-Sur la pile `bfeb362` utilisée ici, TypeScript, les 241 tests Node, les 111 tests Jest et l’export
-iOS JavaScript passent après correction des liens. En revanche, `npm run lint` échoue localement :
-514 erreurs et 6 avertissements, dans les globales Jest, des scripts/tests et l’éditeur
-`store-screenshots/`. Le lint ciblé des sources mobiles modifiées et du nouveau test passe ;
-les 13 erreurs de globales de `__tests__/about.test.js` sont identiques sur son contenu de base
-`bfeb362`. Les autres fichiers signalés ne sont pas modifiés par ce correctif. Ne pas présenter
-ce résultat local comme un gate lint vert malgré le run GitHub vert cité plus haut.
+### Diagnostic corrigé et contrôle global vérifié
+
+L’attribution initiale des **514 erreurs / 6 avertissements** à `npm run lint` était imprécise :
+**RTK 1.2.1 réécrit cette commande en `rtk lint`**, qui exécute ESLint sur la racine. Sans cette
+réécriture, le script initial `expo lint` passe aussi localement, mais ne couvre par défaut que
+`src/`, `app/` et `components/`. Le run CI cité plus haut utilise bien `npm run lint` → `expo lint`,
+sans RTK. Il était donc vert sur une portée plus étroite ; ce n’est pas une preuve de contrôle
+global vert. La commande `rtk rewrite 'npm run lint'` permet de constater la réécriture.
+
+La version Node est la même qu’en CI : **22.23.5**. Les versions verrouillées sur le main de #70
+et sur cette pile sont identiques pour Expo **58.0.26**, ESLint **9.39.5** et eslint-config-expo
+**58.0.4**. Aucune dépendance ni aucun lockfile n’a été modifié par la correction du lint.
+
+Le diagnostic global initial se répartissait ainsi : **87 erreurs / 3 avertissements** dans
+l’éditeur autonome `store-screenshots/`, et **427 erreurs / 3 avertissements** dans le projet
+racine. Parmi ces derniers, 425 étaient des `no-undef` sur les globales Jest ou Node ; les cinq
+autres diagnostics concernaient des tests : effet pendant le rendu du harness de hook,
+mock WebView sans nom, `require` dans la factory du mock AsyncStorage, import mal placé et import
+inutilisé. Aucun diagnostic applicatif de `src/` n’a été masqué ou exclu.
+
+Le script devient **`expo lint .`** : CI et contrôle local portent explicitement sur la racine,
+tests, scripts et configuration inclus. Les exclusions concernent uniquement les sorties
+générées `.expo/`, `dist/`, `web-build/`, `ios/`, `android/`, et l’éditeur autonome
+`store-screenshots/`. Les globales Jest et Node sont déclarées par groupe de fichiers ;
+`__dirname`/`__filename` ne sont pas ajoutés aux modules `.mjs`. Les cinq diagnostics de tests
+sont corrigés et les anciennes annotations de globales devenues redondantes sont retirées.
+Aucune règle applicative n’est désactivée.
+
+Preuves après correction, sous Node 22 :
+
+- `npm run lint` → `expo lint .` : **exit 0**.
+- `node node_modules/eslint/bin/eslint.js . --format json` : **245 fichiers**, dont **159 sources
+  mobiles**, **0 erreur / 0 avertissement**, aucun fichier de l’éditeur autonome.
+- `npx tsc --noEmit` : **exit 0**.
+- `npm test -- --runInBand` : **244 tests Node + 111 tests Jest**, tous réussis.
+- Les trois tests de configuration ESLint reconnaissent les bons contextes, refusent les
+  globales Jest/Buffer dans l’app et `__dirname` en ESM, vérifient les exclusions et maintiennent
+  une erreur sur un appel conditionnel de hook. Avant correction : **2 échouent / 1 passe** ;
+  après : **3 passent**. Ce RED local ne remplace pas le critère RED du workflow GitHub.
+- `git diff --check` : **exit 0**. L’export iOS JavaScript de la première phase était vert ;
+  aucun changement applicatif ni dépendance native n’est ajouté par cette correction du lint.
+
+La PR #73 reste empilée sur `feat/import-gps` : le workflow qualité ne cible que les PR vers
+`main` et doit donc encore être exécuté sur la pile rapprochée avant fusion. La recette native
+du futur candidat reste en attente.
 
 ## Issue #45 : ne pas clore avant les preuves externes
 

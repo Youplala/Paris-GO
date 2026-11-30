@@ -1,6 +1,8 @@
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 
+import { exifDateToIso, importPhoto } from '@/services/photo-import';
+
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }));
 jest.mock('expo-file-system', () => ({
@@ -25,8 +27,6 @@ jest.mock('expo-image-manipulator', () => {
   });
   return { ImageManipulator: { manipulate }, SaveFormat: { JPEG: 'jpeg' } };
 });
-
-import { exifDateToIso, importPhoto } from '@/services/photo-import';
 
 const library = ImagePicker.launchImageLibraryAsync as jest.Mock;
 const files = DocumentPicker.getDocumentAsync as jest.Mock;

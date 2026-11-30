@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, create } from 'react-test-renderer';
-import { Text, View } from 'react-native';
+import { Text } from 'react-native';
 
 const mockPush = jest.fn();
 const archive = (n) => ({ uri: `https://example.test/1970-${n}.jpg`, archiveLink: `ark:/frame-${n}` });
