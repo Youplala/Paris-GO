@@ -2,10 +2,12 @@ import * as Device from 'expo-device';
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Image } from 'expo-image';
-import { SymbolView } from 'expo-symbols';
+import { SymbolView } from '@/components/symbol';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Alert,
+  LogBox,
   Pressable,
   StyleSheet,
   Text,
@@ -67,10 +69,14 @@ import {
   acceptsOfficialBridgeMessage,
   isAllowedOfficialNavigation,
   officialPageKind,
+  officialContributionId,
+  OFFICIAL_FIXTURE_ORIGIN,
   shouldInjectOfficialScripts,
 } from '@/services/official-navigation';
-import { OFFICIAL_SUBMISSION_FIXTURE_HTML } from '@/services/official-submission-fixture';
-import { isSavedCaptureAuthorized, updateCapturePreparation } from '@/services/fieldbook';
+import { OFFICIAL_SUBMISSION_FIXTURE_HTML, OFFICIAL_FIXTURE_UPLOAD_FILES } from '@/services/official-submission-fixture';
+import { getSavedCaptures, isSavedCaptureAuthorized, updateCapturePreparation, updateCaptureOfficialSubmission } from '@/services/fieldbook';
+import { buildOfficialFormSessionScript, buildOfficialReceiptScript, buildOfficialSubmissionLifecycleScript } from '@/services/official-submission-lifecycle';
+import { buildOfficialLocationScript, officialSubmissionCoordinate } from '@/services/official-location';
 import {
   buildObservatoirePrefillScript,
   OFFICIAL_SUBMISSION_FIXTURE_ENABLED,
@@ -80,6 +86,13 @@ import {
   type OfficialFormImagePreparation,
   type PreparedImages,
 } from '@/services/official-submission';
+
+const LOCAL_FIXTURE_SERVER = OFFICIAL_SUBMISSION_FIXTURE_ENABLED
+  && process.env.EXPO_PUBLIC_OFFICIAL_SUBMISSION_FIXTURE_SERVER === '1';
+if (LOCAL_FIXTURE_SERVER) {
+  // Les liens de recette ouvrent volontairement ce modal en premier dans la pile.
+  LogBox.ignoreLogs(['Route "official-submit" uses presentation "fullScreenModal"']);
+}
 
 type ThumbState = 'ready' | 'attached' | 'preparing' | 'error' | 'pending';
 
@@ -163,8 +176,8 @@ function preparationErrorLabel(error: PreparedImages['current']['error']) {
   }
 }
 
-function localIsoDate() {
-  const date = new Date();
+function localIsoDate(value?: string) {
+  const date = value ? new Date(value) : new Date();
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
@@ -196,14 +209,20 @@ export function OfficialSubmissionScreen() {
   // react-native-webview 14.0.1 déclare `WebView<P = undefined>`, ce qui réduit ses props à `never` :
   // `object` rétablit le type attendu, en attendant une version qui revienne à `P = {}`.
   const webViewRef = useRef<WebView<object>>(null);
+  const submissionAttempted = useRef(false);
+  const [submissionStatus, setSubmissionStatus] = useState<'editing' | 'sending' | 'uncertain' | 'success'>('editing');
+  const [previousAttempt, setPreviousAttempt] = useState(false);
+  const [savedCaptureDate, setSavedCaptureDate] = useState<string>();
   const automaticPreparationKey = useRef<string | undefined>(undefined);
   const preparationGeneration = useRef(0);
   const latestPreparationRequest = useRef<OfficialPreparationRequest | undefined>(undefined);
   const latestPreparationInFlight = useRef<number | undefined>(undefined);
   const documentGenerationRef = useRef(0);
   const [documentGeneration, setDocumentGeneration] = useState(0);
+  const [fixturePreparationId, setFixturePreparationId] = useState('0');
   const currentPageUrl = useRef(
-    OFFICIAL_SUBMISSION_FIXTURE_ENABLED ? 'about:blank' : OBSERVATOIRE_CONTRIBUTION_URL,
+    LOCAL_FIXTURE_SERVER ? `${OFFICIAL_FIXTURE_ORIGIN}/elements/add`
+      : OFFICIAL_SUBMISSION_FIXTURE_ENABLED ? 'about:blank' : OBSERVATOIRE_CONTRIBUTION_URL,
   );
   const {
     id,
@@ -217,6 +236,7 @@ export function OfficialSubmissionScreen() {
     longitude,
     currentPreparation,
     referencePreparation,
+    fixtureScenario,
   } = useLocalSearchParams<{
     id: string;
     frame?: string;
@@ -229,6 +249,7 @@ export function OfficialSubmissionScreen() {
     longitude?: string;
     currentPreparation?: string;
     referencePreparation?: string;
+    fixtureScenario?: string;
   }>();
   const authorizationKey = JSON.stringify([id, uri, captureId]);
   const [captureAuthorization, setCaptureAuthorization] = useState<{ key: string; uri?: string }>();
@@ -241,6 +262,17 @@ export function OfficialSubmissionScreen() {
         isOfficialCaptureAuthorized(id, uri) ||
         (captureId && await isSavedCaptureAuthorized(captureId, id, uri))
       ));
+      if (authorized && captureId) {
+        const capture = (await getSavedCaptures()).find((item) => item.id === captureId && item.imageUri === uri);
+        if (!cancelled && capture?.createdAt && Number.isFinite(Date.parse(capture.createdAt))) {
+          setSavedCaptureDate(capture.createdAt);
+        }
+        if (!cancelled && capture?.officialSubmission) {
+          submissionAttempted.current = true;
+          setSubmissionStatus(capture.officialSubmission === 'confirmed' ? 'success' : 'uncertain');
+          setPreviousAttempt(true);
+        }
+      }
       if (!cancelled) setCaptureAuthorization({ key: authorizationKey, uri: authorized ? uri : undefined });
     };
     void check().catch(() => {
@@ -285,7 +317,11 @@ export function OfficialSubmissionScreen() {
   const [webKey, setWebKey] = useState(0);
   const [, setPrefilledCount] = useState(0);
   const [validationMessage, setValidationMessage] = useState<string>();
-  const [submissionStatus, setSubmissionStatus] = useState<'editing' | 'success'>('editing');
+  useEffect(() => {
+    if (submissionStatus !== 'sending') return;
+    const timer = setTimeout(() => setSubmissionStatus((status) => status === 'sending' ? 'uncertain' : status), 45_000);
+    return () => clearTimeout(timer);
+  }, [submissionStatus]);
   const [preparingImages, setPreparingImages] = useState(false);
   const [imagePreparation, setImagePreparation] = useState<OfficialFormImagePreparation>({
     files: {},
@@ -318,8 +354,8 @@ export function OfficialSubmissionScreen() {
   const [guideVisible, setGuideVisible] = useState(false);
 
   useEffect(() => {
-    if (!isSimulated && !hasSavedCoordinate) void locate();
-  }, [hasSavedCoordinate, isSimulated, locate]);
+    if (!isSimulated && !hasSavedCoordinate && !captureId) void locate();
+  }, [captureId, hasSavedCoordinate, isSimulated, locate]);
 
   useEffect(() => {
     let active = true;
@@ -339,10 +375,15 @@ export function OfficialSubmissionScreen() {
       Number.isFinite(savedLatitude) && Number.isFinite(savedLongitude) && latitude && longitude
         ? { latitude: savedLatitude, longitude: savedLongitude }
         : undefined;
-    const submissionCoordinate = savedCoordinate ?? (isPrecise ? coordinate : exactStationCoordinate);
+    const submissionCoordinate = officialSubmissionCoordinate({
+      saved: savedCoordinate || undefined,
+      current: isPrecise ? coordinate : undefined,
+      station: exactStationCoordinate,
+      resumed: Boolean(captureId),
+    });
     return {
       address: detail && !detail.approximate ? detail.address : undefined,
-      captureDate: localIsoDate(),
+      captureDate: localIsoDate(savedCaptureDate),
       city: 'Paris',
       device: Device.modelName ?? Device.deviceName ?? 'Smartphone',
       latitude: submissionCoordinate?.latitude,
@@ -350,7 +391,7 @@ export function OfficialSubmissionScreen() {
       postalCode: postalCodeFrom(detail?.address, detail?.arrondissement),
       identity,
     };
-  }, [coordinate, detail, identity, isPrecise, latitude, longitude]);
+  }, [captureId, coordinate, detail, identity, isPrecise, latitude, longitude, savedCaptureDate]);
   const compactFields = !showAllFields && !validationMessage;
   useEffect(() => {
     if (shouldInjectOfficialScripts(currentPageUrl.current, OFFICIAL_SUBMISSION_FIXTURE_ENABLED)) {
@@ -359,18 +400,21 @@ export function OfficialSubmissionScreen() {
   }, [compactFields]);
   const buildInjectedScript = useCallback(
     (currentDocumentGeneration: number) => {
-      const { current, reference } = imagePreparation.files;
+      const { current, reference } = LOCAL_FIXTURE_SERVER && isSimulated
+        ? OFFICIAL_FIXTURE_UPLOAD_FILES : imagePreparation.files;
+      const preparationId = LOCAL_FIXTURE_SERVER && isSimulated
+        ? fixturePreparationId : imagePreparation.preparationId;
       const fileScript =
-        current && reference && imagePreparation.preparationId
+        current && reference && preparationId
           ? buildObservatoireFileInjectionScript(
               { current, reference } as OfficialUploadFiles,
-              imagePreparation.preparationId,
+              preparationId,
               String(currentDocumentGeneration),
             )
           : '';
-      return `${buildObservatoirePrefillScript(prefill)}\n${fileScript}\n${buildOfficialFormUsabilityScript()}\n${buildOfficialFormThemeScript()}`;
+      return `${buildOfficialFormSessionScript()}\n${buildObservatoirePrefillScript(prefill)}\n${buildOfficialLocationScript(prefill)}\n${fileScript}\n${buildOfficialFormUsabilityScript()}\n${buildOfficialFormThemeScript()}\n${buildOfficialSubmissionLifecycleScript(String(currentDocumentGeneration))}`;
     },
-    [imagePreparation.files, imagePreparation.preparationId, prefill],
+    [fixturePreparationId, imagePreparation.files, imagePreparation.preparationId, isSimulated, prefill],
   );
   const injectedScript = useMemo(
     () => buildInjectedScript(documentGeneration),
@@ -378,10 +422,16 @@ export function OfficialSubmissionScreen() {
   );
   const webSource = useMemo(
     () =>
-      OFFICIAL_SUBMISSION_FIXTURE_ENABLED
+      LOCAL_FIXTURE_SERVER
+        ? { uri: `${OFFICIAL_FIXTURE_ORIGIN}/elements/add?scenario=${
+            ['success', 'http500', 'slow'].includes(fixtureScenario ?? '') ? fixtureScenario : 'success'
+          }` }
+        : OFFICIAL_SUBMISSION_FIXTURE_ENABLED
         ? { html: OFFICIAL_SUBMISSION_FIXTURE_HTML }
-        : { uri: OBSERVATOIRE_CONTRIBUTION_URL },
-    [],
+        : {
+            uri: OBSERVATOIRE_CONTRIBUTION_URL,
+          },
+    [fixtureScenario],
   );
 
   useEffect(() => {
@@ -406,11 +456,21 @@ export function OfficialSubmissionScreen() {
   };
 
   const onMessage = (event: WebViewMessageEvent) => {
-    if (!acceptsOfficialBridgeMessage(currentPageUrl.current, OFFICIAL_SUBMISSION_FIXTURE_ENABLED)) {
+    const pageKind = officialPageKind(currentPageUrl.current, OFFICIAL_SUBMISSION_FIXTURE_ENABLED);
+    const receiptPage = pageKind === 'receipt' || pageKind === 'success';
+    if (!receiptPage && !acceptsOfficialBridgeMessage(currentPageUrl.current, OFFICIAL_SUBMISSION_FIXTURE_ENABLED)) {
       return;
     }
     const message = parseOfficialBridgeMessage(event.nativeEvent.data);
     if (!message) return;
+    if (receiptPage && message.type !== 'success') return;
+    if (message.type === 'submission-started') {
+      if (message.documentId !== String(documentGenerationRef.current)) return;
+      submissionAttempted.current = true;
+      setSubmissionStatus('sending');
+      setValidationMessage(undefined);
+      if (captureId) void updateCaptureOfficialSubmission(captureId, 'uncertain').catch(() => undefined);
+    }
     if (
       (message.type === 'files-ready' || message.type === 'files-error') &&
       !isCurrentOfficialFileMessage(
@@ -434,7 +494,14 @@ export function OfficialSubmissionScreen() {
       setImageError(message.message);
     }
     if (message.type === 'success') {
+      if (!submissionAttempted.current && !OFFICIAL_SUBMISSION_FIXTURE_ENABLED) return;
       setSubmissionStatus('success');
+      if (captureId) {
+        const contributionId = officialContributionId(currentPageUrl.current, OFFICIAL_SUBMISSION_FIXTURE_ENABLED);
+        void (contributionId
+          ? updateCaptureOfficialSubmission(captureId, 'confirmed', contributionId)
+          : updateCaptureOfficialSubmission(captureId, 'confirmed')).catch(() => undefined);
+      }
       setImagePreparation((value) => ({
         ...value,
         files: {},
@@ -444,6 +511,9 @@ export function OfficialSubmissionScreen() {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }
     if (message.type === 'form-error') {
+      submissionAttempted.current = false;
+      setSubmissionStatus('editing');
+      if (captureId) void updateCaptureOfficialSubmission(captureId, undefined).catch(() => undefined);
       setValidationMessage(
         message.message || 'Le formulaire officiel signale un champ à vérifier.',
       );
@@ -455,18 +525,10 @@ export function OfficialSubmissionScreen() {
 
   const onNavigationChange = (navigation: WebViewNavigation) => {
     currentPageUrl.current = navigation.url;
-    if (officialPageKind(navigation.url) === 'success') {
-      setSubmissionStatus('success');
-      setImagePreparation((value) => ({
-        ...value,
-        files: {},
-        preparationId: undefined,
-        sources: {},
-      }));
-    }
   };
 
   const prepareImages = useCallback(async (requestInput?: unknown) => {
+    if (submissionAttempted.current) return;
     const explicitRequest =
       requestInput &&
       typeof requestInput === 'object' &&
@@ -542,6 +604,7 @@ export function OfficialSubmissionScreen() {
       key,
     };
     latestPreparationRequest.current = request;
+    if (LOCAL_FIXTURE_SERVER) setFixturePreparationId(String(request.generation));
     latestPreparationInFlight.current = undefined;
     setPreparingImages(false);
     setImageError(undefined);
@@ -563,7 +626,8 @@ export function OfficialSubmissionScreen() {
   }, [authorizationPending, id, isSimulated, prepareImages, trustedReferenceUri, uri]);
 
   const allowNavigation = (request: { url: string; isTopFrame?: boolean }) => {
-    const allowed = isAllowedOfficialNavigation(request.url, OFFICIAL_SUBMISSION_FIXTURE_ENABLED);
+    const allowed = isAllowedOfficialNavigation(request.url, OFFICIAL_SUBMISSION_FIXTURE_ENABLED)
+      && (!['receipt', 'success'].includes(officialPageKind(request.url, OFFICIAL_SUBMISSION_FIXTURE_ENABLED)) || submissionAttempted.current);
     if (!allowed && request.isTopFrame !== false) {
       // Une page hors du formulaire reste bloquée ici, jamais confiée à Safari : on le dit, et on
       // garde sa destination dans les journaux de développement pour pouvoir l'examiner.
@@ -698,7 +762,9 @@ export function OfficialSubmissionScreen() {
 
               <Text style={styles.trustText}>
                 {OFFICIAL_SUBMISSION_FIXTURE_ENABLED
-                  ? 'Formulaire de test embarqué : aucune donnée ni photo ne quitte cet appareil.'
+                  ? LOCAL_FIXTURE_SERVER
+                    ? 'Recette locale : seules des images synthétiques sont envoyées au serveur de test sur cette machine.'
+                    : 'Formulaire de test embarqué : aucune donnée ni photo ne quitte cet appareil.'
                   : 'Les deux photos sont ajoutées automatiquement. Paris GO ne reçoit rien.'}
               </Text>
 
@@ -753,19 +819,46 @@ export function OfficialSubmissionScreen() {
         </View>
       ) : null}
 
+      {submissionStatus === 'sending' || (submissionStatus === 'uncertain' && !previousAttempt) ? (
+        <View accessibilityRole="alert" style={styles.validationBanner}>
+          {submissionStatus === 'sending' ? <ActivityIndicator color={Palette.parisBlue} /> : null}
+          <Text style={styles.validationText}>
+            {submissionStatus === 'sending'
+              ? 'Envoi en cours… Patientez sans appuyer à nouveau.'
+              : 'Confirmation non reçue. Votre photo a peut-être été déposée. Vérifiez auprès de l’Observatoire avant tout nouvel envoi.'}
+          </Text>
+        </View>
+      ) : null}
       <View style={styles.webContainer}>
-        {submissionStatus === 'success' ? (
+        {authorizationPending ? <ActivityIndicator color={Palette.parisBlue} /> : previousAttempt && submissionStatus === 'uncertain' ? (
+          <View style={styles.errorState}>
+            <Text style={styles.errorTitle}>Un envoi a déjà été tenté</Text>
+            <Text style={styles.errorText}>Sa confirmation n’a pas été reçue. Vérifiez auprès de l’Observatoire avant de renvoyer cette photo pour éviter un doublon.</Text>
+            <PrimaryButton label="Revenir au carnet" onPress={() => router.back()} />
+            <Pressable accessibilityRole="button" onPress={() => Alert.alert(
+              'Éviter un doublon',
+              'Ne recommencez que si vous avez vérifié que l’Observatoire n’a pas reçu cette contribution.',
+              [{ text: 'Annuler', style: 'cancel' }, { text: 'J’ai vérifié : recommencer', onPress: () => {
+                submissionAttempted.current = false;
+                setPreviousAttempt(false);
+                setSubmissionStatus('editing');
+                if (captureId) void updateCaptureOfficialSubmission(captureId, undefined).catch(() => undefined);
+                retry();
+              } }],
+            )}><Text style={styles.summaryActionText}>Recommencer après vérification</Text></Pressable>
+          </View>
+        ) : submissionStatus === 'success' ? (
           <View style={styles.successState}>
             <View style={styles.successIcon}>
               <SymbolView name="checkmark" size={32} tintColor={Palette.white} />
             </View>
             <Text style={styles.successTitle}>
-              {OFFICIAL_SUBMISSION_FIXTURE_ENABLED ? 'Parcours validé' : 'Contribution transmise'}
+              {OFFICIAL_SUBMISSION_FIXTURE_ENABLED ? 'Parcours validé' : 'Contribution reçue'}
             </Text>
             <Text style={styles.successText}>
               {OFFICIAL_SUBMISSION_FIXTURE_ENABLED
                 ? 'Les champs publics et les deux photos automatiques ont été vérifiés. Aucune contribution n’a été envoyée.'
-                : 'Elle rejoint maintenant la file de modération de l’Observatoire. Le CAUE pourra vous contacter à l’adresse renseignée dans le formulaire.'}
+                : 'Votre dépôt a été reçu par l’Observatoire. La modération peut prendre plusieurs jours. Son statut « En attente de publication » s’affiche sur la photo dans votre Carnet, et Paris GO vous préviendra dans l’app lorsqu’elle apparaîtra dans le relevé public. Le CAUE pourra vous contacter à l’adresse renseignée.'}
             </Text>
             <PrimaryButton label="Revenir à la carte" onPress={() => router.replace('/map')} />
           </View>
@@ -804,6 +897,9 @@ export function OfficialSubmissionScreen() {
               onLoadEnd={(event) => {
                 currentPageUrl.current = event.nativeEvent.url;
                 setLoading(false);
+                if (['receipt', 'success'].includes(officialPageKind(event.nativeEvent.url, OFFICIAL_SUBMISSION_FIXTURE_ENABLED)) && submissionAttempted.current) {
+                  webViewRef.current?.injectJavaScript(buildOfficialReceiptScript());
+                }
                 if (
                   shouldInjectOfficialScripts(
                     event.nativeEvent.url,
@@ -822,11 +918,20 @@ export function OfficialSubmissionScreen() {
               onShouldStartLoadWithRequest={allowNavigation}
               onError={() => {
                 setLoading(false);
+                if (submissionAttempted.current) {
+                  setSubmissionStatus('uncertain');
+                  return;
+                }
                 setFormError(
                   'Le serveur officiel de l’Observatoire ne répond pas. Ce problème est extérieur à vos photos et à Paris GO.',
                 );
               }}
               onHttpError={(event) => {
+                if (submissionAttempted.current && event.nativeEvent.statusCode >= 400) {
+                  setLoading(false);
+                  setSubmissionStatus('uncertain');
+                  return;
+                }
                 if (
                   event.nativeEvent.url.startsWith(OBSERVATOIRE_CONTRIBUTION_URL) &&
                   event.nativeEvent.statusCode >= 400

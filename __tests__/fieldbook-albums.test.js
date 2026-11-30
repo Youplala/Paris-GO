@@ -3,6 +3,7 @@ import { act, create } from 'react-test-renderer';
 import { Text } from 'react-native';
 
 const mockPush = jest.fn();
+let mockParams = {};
 const capture = (id, createdAt) => ({
   schemaVersion: 2, id, stationId: '13n', stationName: '995', frameIndex: 0,
   imageUri: `file:///captures/${id}.jpg`, simulated: false,
@@ -12,6 +13,7 @@ const capture = (id, createdAt) => ({
 jest.mock('expo-router', () => {
   const { useEffect } = require('react');
   return {
+    useLocalSearchParams: () => mockParams,
     useRouter: () => ({ push: mockPush, back: jest.fn(), replace: jest.fn() }),
     useFocusEffect: (callback) => useEffect(() => callback(), [callback]),
   };
@@ -31,6 +33,7 @@ jest.mock('@/services/album-title-store', () => ({
   albumTitleStore: { list: async () => ({ '2026-07-14': 'Autour du Champ-de-Mars' }) },
 }));
 const mockStations = {
+  refresh: jest.fn(async () => undefined),
   findDetail: () => ({ kind: 'archive-1970', year: 1970, archiveLinks: [], archiveMetadata: [], images: [] }),
   findStation: () => ({ frameCount: 32 }),
   stations: [{
@@ -41,13 +44,17 @@ const mockStations = {
 jest.mock('@/providers/stations-provider', () => ({ useStations: () => mockStations }));
 jest.mock('react-native-safe-area-context', () => {
   const { View: MockView } = require('react-native');
-  return { SafeAreaView: (props) => <MockView {...props} /> };
+  return { SafeAreaView: (props) => <MockView {...props} />, useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }) };
 });
 
 const { FieldbookScreen } = require('@/screens/fieldbook');
 
 let renderer;
-beforeEach(() => { mockCaptures = defaultCaptures(); });
+beforeEach(() => {
+  mockParams = {};
+  mockCaptures = defaultCaptures();
+  mockStations.findDetail = () => ({ kind: 'archive-1970', year: 1970, archiveLinks: [], archiveMetadata: [], images: [] });
+});
 afterEach(async () => { if (renderer) await act(async () => renderer.unmount()); mockPush.mockClear(); });
 const texts = () => renderer.root.findAllByType(Text).map((node) => [].concat(node.props.children).join(''));
 
@@ -108,4 +115,102 @@ it('une seule photo aujourd’hui : pas de balade, mais la 2ᵉ photo la plus pr
     && (node.props.accessibilityLabel ?? '').startsWith('Ajouter une deuxième photo'));
   await act(async () => add.props.onPress());
   expect(mockPush).toHaveBeenCalledWith({ pathname: '/station/[id]', params: { id: '14s' } });
+});
+
+// Dix dépôts en attente, deux publiés, un incertain, un brouillon : des statuts sur les photos,
+// pas une liste de suivi à part.
+const contributionCaptures = () => [
+  ...Array.from({ length: 10 }, (_, index) => ({
+    ...capture(`attente-${index}`, `2026-07-14T${String(8 + index).padStart(2, '0')}:00:00Z`),
+    officialSubmission: 'confirmed', officialSubmissionId: `pending-${index}`,
+  })),
+  { ...capture('publiée-1', '2026-07-15T09:00:00Z'), officialSubmission: 'confirmed', officialSubmissionId: 'public-1' },
+  { ...capture('publiée-2', '2026-07-15T10:00:00Z'), officialSubmission: 'confirmed', officialSubmissionId: 'public-2' },
+  { ...capture('incertaine', '2026-07-15T11:00:00Z'), officialSubmission: 'uncertain' },
+  capture('brouillon', '2026-07-15T12:00:00Z'),
+];
+const publishedDetail = id => id.startsWith('public-') ? { id, hasRecapture: true, recaptureImage: 'public.jpg' } : undefined;
+const pressable = predicate => renderer.root.findAll(node => typeof node.props.onPress === 'function' && predicate(node))[0];
+const labelOf = node => node.props.accessibilityLabel ?? '';
+
+it('relie les contributions aux photos : compteurs filtrants, statuts sur les balades, aucune liste à part', async () => {
+  mockCaptures = contributionCaptures();
+  mockStations.findDetail = publishedDetail;
+  await act(async () => { renderer = create(<FieldbookScreen />); });
+  await act(async () => {});
+  expect(texts()).not.toContain('Suivi des contributions');
+  // Le Carnet s'ouvre toujours sur les balades ; leurs couvertures portent le statut groupé.
+  // Une seule barre, une colonne par statut, dans l'ordre : ce qui demande une action d'abord.
+  const strip = renderer.root.findAll(node => typeof node.props.onPress === 'function'
+    && (node.props.accessibilityHint ?? '').startsWith('Affiche')).map(labelOf);
+  expect(strip).toEqual(['1 à vérifier', '2 publiées', '10 en attente']);
+  const covers = renderer.root.findAll(node => typeof node.props.onPress === 'function' && /^(Balade du|Autour du)/.test(labelOf(node)));
+  expect(covers.map(labelOf)).toEqual(expect.arrayContaining([
+    expect.stringContaining('10 en attente'),
+    expect.stringMatching(/1 à vérifier.*2 publiées|2 publiées.*1 à vérifier/),
+  ]));
+  expect(texts().filter(text => text === 'À contribuer')).toHaveLength(0);
+
+  // Un compteur bascule sur la grille filtrée : dix photos, dix pastilles, une explication.
+  const pending = pressable(node => (node.props.accessibilityHint ?? '').startsWith('Affiche')
+    && labelOf(node) === '10 en attente');
+  await act(async () => pending.props.onPress());
+  const tiles = () => renderer.root.findAll(node => typeof node.props.onPress === 'function'
+    && node.props.accessibilityHint === 'Ouvre les actions de cette photo');
+  expect(tiles()).toHaveLength(10);
+  expect(texts()).toContain('Photos · 10/14');
+  expect(tiles().every(tile => labelOf(tile).endsWith('En attente de publication'))).toBe(true);
+  expect(texts().some(text => text.includes('La modération peut prendre plusieurs jours'))).toBe(true);
+
+  // Une photo reçue n'offre aucun nouvel envoi.
+  const { ActionSheetIOS } = require('react-native');
+  const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(() => {});
+  sheet.mockClear();
+  await act(async () => tiles()[0].props.onPress());
+  expect(sheet.mock.calls[0][0].options).toEqual(['Voir la comparaison et le statut', 'Partager', 'Supprimer', 'Annuler']);
+  expect(sheet.mock.calls[0][0].destructiveButtonIndex).toBe(2);
+
+  // Retoucher le compteur actif rend toutes les photos, chacune avec son statut.
+  await act(async () => pending.props.onPress());
+  expect(tiles()).toHaveLength(14);
+  expect(texts().filter(text => text === 'À contribuer')).toHaveLength(1);
+  expect(texts().filter(text => text === 'À vérifier')).toHaveLength(1);
+  expect(texts().filter(text => text === 'Publiée')).toHaveLength(2);
+  sheet.mockRestore();
+});
+
+it('une photo publiée donne accès à sa fiche publique ; l’alerte groupée ouvre les publiées', async () => {
+  mockCaptures = contributionCaptures();
+  mockStations.findDetail = publishedDetail;
+  mockParams = { status: 'published' };
+  const { ActionSheetIOS } = require('react-native');
+  const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(() => {});
+  sheet.mockClear();
+  await act(async () => { renderer = create(<FieldbookScreen />); });
+  await act(async () => {});
+  const tiles = renderer.root.findAll(node => typeof node.props.onPress === 'function'
+    && node.props.accessibilityHint === 'Ouvre les actions de cette photo');
+  expect(tiles).toHaveLength(2);
+  await act(async () => tiles[0].props.onPress());
+  const [options, choose] = sheet.mock.calls[0];
+  expect(options.options).toEqual(['Comparer avec la photo d’archive', 'Voir la fiche publique', 'Partager', 'Supprimer', 'Annuler']);
+  await act(async () => choose(1));
+  expect(mockPush).toHaveBeenCalledWith({ pathname: '/station/[id]', params: { id: expect.stringMatching(/^public-/) } });
+  sheet.mockRestore();
+});
+
+it('un dépôt incertain propose une vérification, jamais un envoi direct', async () => {
+  mockCaptures = contributionCaptures();
+  mockStations.findDetail = publishedDetail;
+  mockParams = { status: 'uncertain' };
+  const { ActionSheetIOS } = require('react-native');
+  const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions').mockImplementation(() => {});
+  sheet.mockClear();
+  await act(async () => { renderer = create(<FieldbookScreen />); });
+  await act(async () => {});
+  const tile = pressable(node => node.props.accessibilityHint === 'Ouvre les actions de cette photo');
+  await act(async () => tile.props.onPress());
+  expect(sheet.mock.calls[0][0].options[1]).toBe('Vérifier le dépôt');
+  expect(texts().some(text => text.includes('éviter un doublon'))).toBe(true);
+  sheet.mockRestore();
 });

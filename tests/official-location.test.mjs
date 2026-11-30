@@ -1,0 +1,57 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { buildOfficialLocationScript, officialSubmissionCoordinate } from '../src/services/official-location.ts';
+
+test('le Carnet utilise le GPS de la photo, jamais la position actuelle après déplacement', () => {
+  const saved = { latitude: 48.85, longitude: 2.35 };
+  const current = { latitude: 45, longitude: 1 };
+  assert.equal(officialSubmissionCoordinate({ saved, current, resumed: true }), saved);
+  assert.equal(officialSubmissionCoordinate({ current, resumed: true }), undefined);
+});
+
+test('le GPS remplit aussi le repère officiel ; une réinjection ne répète pas le géocodage', () => {
+  const coordinate = { latitude: 48.856614, longitude: 2.352222 };
+  const lat = { value: String(coordinate.latitude) };
+  const lng = { value: String(coordinate.longitude) };
+  let created = 0;
+  let accepted = 0;
+  let reverseGeocoded;
+  let center;
+  const document = { querySelector: selector => ({
+    '#input-latitude': lat, '#input-longitude': lng,
+    '.leaflet-control-draggable-marker': { click() { created++; reverseGeocoded(); } },
+    '#choose-address-btn': { click() { accepted++; } },
+  })[selector] };
+  const window = {
+    clearTimeout() {},
+    map: { eachLayer() {}, setView(value) { center = value; } },
+    jQuery: () => ({ off() {}, one(_event, callback) { reverseGeocoded = callback; } }),
+  };
+  const run = () => Function('window', 'document', buildOfficialLocationScript(coordinate))(window, document);
+  run(); run();
+  assert.deepEqual(center, [coordinate.latitude, coordinate.longitude]);
+  assert.equal(created, 1);
+  assert.equal(accepted, 1);
+  // Une nouvelle charge utile ne reprend pas possession d'un repère déplacé à la main.
+  lat.value = '48.88';
+  Function('window', 'document', buildOfficialLocationScript({ ...coordinate, latitude: 48.87 }))(window, document);
+  assert.equal(lat.value, '48.88');
+  assert.equal(created, 1);
+});
+
+test('une réponse tardive de géocodage ne valide pas un point déplacé entretemps', () => {
+  let callback;
+  let accepted = false;
+  const lat = { value: '48.85' };
+  const document = { querySelector: selector => ({
+    '#input-latitude': lat, '#input-longitude': { value: '2.35' },
+    '.leaflet-control-draggable-marker': { click() {} },
+    '#choose-address-btn': { click() { accepted = true; } },
+  })[selector] };
+  const window = { clearTimeout() {}, map: { eachLayer() {}, setView() {} },
+    jQuery: () => ({ off() {}, one(_event, fn) { callback = fn; } }) };
+  Function('window', 'document', buildOfficialLocationScript({ latitude: 48.85, longitude: 2.35 }))(window, document);
+  lat.value = '48.86';
+  callback();
+  assert.equal(accepted, false);
+});

@@ -73,7 +73,7 @@ test('seuls les blocs remplis par Paris GO sont marqués, jamais identité, e-ma
   const markedIds = marked.flatMap((container) =>
     Array.from(container.querySelectorAll('input, textarea')).map((control) => control.id),
   );
-  assert.ok(markedIds.includes('fixture-address'));
+  assert.equal(markedIds.includes('fixture-address'), false);
   assert.ok(markedIds.includes('fixture-title'));
   assert.ok(markedIds.includes('fixture-city'));
 

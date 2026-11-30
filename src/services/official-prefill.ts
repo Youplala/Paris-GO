@@ -31,6 +31,7 @@ export type OfficialBridgeMessage =
     }
   | { type: 'files-error'; message: string; preparationId: string; documentId: string }
   | { type: 'success'; message?: string }
+  | { type: 'submission-started'; documentId: string }
   | { type: 'form-error'; message?: string }
   | { type: 'contract-error'; fields: string[]; message: string };
 
@@ -41,6 +42,7 @@ export function parseOfficialBridgeMessage(value: string): OfficialBridgeMessage
       parsed.type === 'ready' ||
       parsed.type === 'prefill' ||
       parsed.type === 'success' ||
+      (parsed.type === 'submission-started' && typeof parsed.documentId === 'string') ||
       parsed.type === 'form-error' ||
       parsed.type === 'contract-error'
     ) {
@@ -100,12 +102,17 @@ export function buildObservatoirePrefillScript(payload: OfficialPrefill) {
       // puisque l'écran natif en affiche déjà la valeur. Identité et e-mail ne sont jamais
       // marqués (ils restent visibles) ; consentements et fichiers ne sont jamais remplis.
       const markPrefilled = (control) => {
+        // Le GPS caché partage parfois le bloc de l'adresse : il ne doit pas le replier.
+        if (control?.type === 'hidden' || control?.name === 'element[fullAddress]') return;
         const container = control && control.closest
           && control.closest('.field-container, .form-group, .control-group, .input-field, .field');
         if (container && container.setAttribute) container.setAttribute('data-paris-go-prefilled', '');
       };
       const emitEvents = (control) => {
         control.dispatchEvent(new Event('input', { bubbles: true }));
+        // Le change de ce champ lance un géocodage vers le bâtiment et déplace le GPS.
+        // Le préremplissage du point exact utilise le contrôle cartographique officiel.
+        if (control.name === 'element[fullAddress]') return;
         control.dispatchEvent(new Event('change', { bubbles: true }));
       };
       const setValue = (control, value, options = {}) => {
@@ -292,8 +299,11 @@ export function buildObservatoirePrefillScript(payload: OfficialPrefill) {
         fillIdentity(fields);
         explainSignature();
         if (fillByLabel(['adresse complete', 'adresse', 'adresse postale', 'numero et rue'], payload.address)) fields.add('address');
-        if (fillByLabel(['titre de la fiche'], payload.address)) fields.add('title');
-        if (fillByLabel(['arrondissement', 'code postal'], payload.postalCode)) fields.add('arrondissement');
+        const street = document.querySelector('#input-streetAddress')?.value;
+        const number = document.querySelector('#input-streetNumber')?.value;
+        const locatedAddress = street ? [number, street].filter(Boolean).join(' ') : undefined;
+        if (fillByLabel(['titre de la fiche'], payload.address || locatedAddress)) fields.add('title');
+        if (fillByLabel(['arrondissement', 'code postal'], payload.postalCode || document.querySelector('#input-postalCode')?.value)) fields.add('arrondissement');
         if (fillExactByLabel(['ville'], payload.city)) fields.add('city');
         if (fillCaptureDate(payload.captureDate)) fields.add('captureDate');
         if (selectDevice()) fields.add('device');
@@ -322,8 +332,8 @@ export function buildObservatoirePrefillScript(payload: OfficialPrefill) {
         }
       };
       const inspectStatus = () => {
-        const text = normalize(document.body?.innerText || document.body?.textContent || '');
-        if (/contribution (a ete )?(envoyee|enregistree)|en attente de (validation|moderation)|merci pour votre contribution/.test(text)) {
+        const confirmation = document.querySelector('.flash-message.success, .alert-success');
+        if (confirmation?.textContent?.trim()) {
           send({ type: 'success', message: 'Contribution transmise à l’Observatoire.' });
           return;
         }

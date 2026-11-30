@@ -1,15 +1,14 @@
 import { Image } from 'expo-image';
-import { useFocusEffect, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import { SymbolView } from 'expo-symbols';
+import { SymbolView } from '@/components/symbol';
 import { useCallback, useMemo, useState } from 'react';
 import * as Haptics from 'expo-haptics';
 import {
-  ActionSheetIOS,
   ActivityIndicator,
   Alert,
-  Platform,
   Pressable,
+  RefreshControl,
   ScrollView,
   Share,
   StyleSheet,
@@ -19,9 +18,12 @@ import {
 } from 'react-native';
 
 import { Illustrations } from '@/constants/illustrations';
+import { useActionMenu, type MenuAction } from '@/components/action-menu';
 import { BadgeShelf } from '@/components/badge-shelf';
+import { ContributionStatusStrip } from '@/components/contribution-status-strip';
 import { NextWalkPrompt } from '@/components/next-walk-prompt';
 import { PrimaryButton } from '@/components/primary-button';
+import { PublicationStatusPill } from '@/components/publication-status-pill';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { useStations } from '@/providers/stations-provider';
@@ -41,6 +43,22 @@ import type { AlbumTitles } from '@/services/album-titles';
 import { albumDayKey, defaultAlbumTitle, formatWalkDistance, groupCapturesIntoAlbums, suggestNextPhoto, walkDistanceMeters } from '@/services/albums';
 import { deleteCapture, getSavedCaptures, type SavedCapture } from '@/services/fieldbook';
 import { getFieldbookViewState } from '@/services/fieldbook-view-state';
+import {
+  capturePublicationStatus,
+  contributionSummary,
+  countPublicationStatuses,
+  PUBLICATION_LABELS,
+  type CapturePublicationStatus,
+} from '@/services/official-publication';
+
+const FILTER_HINTS: Partial<Record<CapturePublicationStatus, string>> = {
+  received: 'Reçues par l’Observatoire. La modération peut prendre plusieurs jours ; Paris GO vous préviendra dès leur publication.',
+  published: 'Visibles dans le relevé public de l’Observatoire. Touchez une photo, puis « Voir la fiche publique ».',
+  uncertain: 'Envoi tenté sans confirmation. Vérifiez auprès de l’Observatoire avant tout nouvel envoi, pour éviter un doublon.',
+};
+
+const isStatus = (value?: string): value is CapturePublicationStatus =>
+  value === 'draft' || value === 'received' || value === 'published' || value === 'uncertain';
 
 const dateFormat = new Intl.DateTimeFormat('fr-FR', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
@@ -50,13 +68,18 @@ function formatDate(value: string) {
 
 export function FieldbookScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ view?: string; status?: string }>();
   const { width } = useWindowDimensions();
   const [captures, setCaptures] = useState<SavedCapture[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string>();
   const [albumTitles, setAlbumTitles] = useState<AlbumTitles>({});
   // Les balades d'abord : c'est la façon la plus parlante de relire son carnet.
-  const [view, setView] = useState<'albums' | 'photos'>('albums');
+  const [view, setView] = useState<'albums' | 'photos'>(params.view === 'photos' || isStatus(params.status) ? 'photos' : 'albums');
+  // Un filtre par statut plutôt qu'une liste de suivi à part : dix dépôts restent dix photos.
+  const [statusFilter, setStatusFilter] = useState<CapturePublicationStatus | undefined>(
+    isStatus(params.status) ? params.status : undefined,
+  );
 
   const load = useCallback(async () => {
     setError(undefined);
@@ -152,7 +175,21 @@ export function FieldbookScreen() {
   };
 
   const state = getFieldbookViewState(captures);
-  const { findStation, stations } = useStations();
+  const { findStation, findDetail, stations, refresh, refreshing } = useStations();
+  const statusOf = useCallback(
+    (capture: SavedCapture) => (capture.simulated ? undefined : capturePublicationStatus(capture, findDetail)),
+    [findDetail],
+  );
+  const statusCounts = useMemo(() => countPublicationStatuses(captures, findDetail), [captures, findDetail]);
+  const contributions = contributionSummary(statusCounts);
+  // Un filtre dont toutes les photos ont changé de statut (publiées entre-temps) ne laisse pas une grille vide.
+  const activeFilter = statusFilter && statusCounts[statusFilter] > 0 ? statusFilter : undefined;
+  const gridCaptures = activeFilter
+    ? (state.kind === 'filled' ? state.captures : []).filter((capture) => statusOf(capture) === activeFilter)
+    : state.kind === 'filled' ? state.captures : [];
+  const openPublic = (capture: SavedCapture) => {
+    if (capture.officialSubmissionId) router.push({ pathname: '/station/[id]', params: { id: capture.officialSubmissionId } });
+  };
   const badges = useMemo(
     () => computeBadges(captures, (stationId) => findStation(stationId)?.frameCount),
     [captures, findStation],
@@ -175,36 +212,27 @@ export function FieldbookScreen() {
     albums.reduce((sum, album) => sum + walkDistanceMeters(album.captures.map((capture) => capture.coordinate)), 0),
   );
   const references = useAlbumReferences(captures);
+  const menu = useActionMenu();
   const tileWidth = (width - Spacing.three * 2 - Spacing.twoHalf) / 2;
 
   const openMenu = (capture: SavedCapture) => {
     void Haptics.selectionAsync();
-    const actions = [
-      { label: 'Comparer avec la photo d’archive', run: () => compare(capture) },
-      { label: 'Contribuer à l’Observatoire', run: () => resumeSubmission(capture) },
+    const status = statusOf(capture);
+    // Une photo reçue n'offre pas de nouvel envoi : la fiche montre son statut, sans risque de doublon.
+    const contribution = status === 'published' && capture.officialSubmissionId
+      ? { label: 'Voir la fiche publique', run: () => openPublic(capture) }
+      : status === 'uncertain'
+        ? { label: 'Vérifier le dépôt', run: () => resumeSubmission(capture) }
+        : status === 'draft' || capture.simulated
+          ? { label: 'Contribuer à l’Observatoire', run: () => resumeSubmission(capture) }
+          : undefined;
+    const actions: MenuAction[] = [
+      { label: status === 'received' ? 'Voir la comparaison et le statut' : 'Comparer avec la photo d’archive', run: () => compare(capture) },
+      ...(contribution ? [contribution] : []),
       { label: 'Partager', run: () => void share(capture) },
       { label: 'Supprimer', run: () => confirmDelete(capture), destructive: true },
     ];
-    if (Platform.OS === 'ios') {
-      ActionSheetIOS.showActionSheetWithOptions(
-        {
-          title: references.get(capture.id)?.label ?? capture.stationName,
-          options: [...actions.map((action) => action.label), 'Annuler'],
-          destructiveButtonIndex: 3,
-          cancelButtonIndex: actions.length,
-        },
-        (index) => actions[index]?.run(),
-      );
-      return;
-    }
-    Alert.alert(references.get(capture.id)?.label ?? 'Reprise', undefined, [
-      ...actions.map((action) => ({
-        text: action.label,
-        style: action.destructive ? ('destructive' as const) : ('default' as const),
-        onPress: action.run,
-      })),
-      { text: 'Annuler', style: 'cancel' as const },
-    ]);
+    menu.open(references.get(capture.id)?.label ?? capture.stationName ?? 'Reprise', actions);
   };
 
   const summary = [
@@ -216,6 +244,7 @@ export function FieldbookScreen() {
   return (
     <View style={styles.screen}>
       <ScreenHeader title="Carnet" variant="sheet" onClose={() => router.back()} />
+      {menu.element}
 
       {loading ? (
         <View style={styles.center}>
@@ -238,17 +267,35 @@ export function FieldbookScreen() {
           <PrimaryButton label="Choisir une photo de 1970" onPress={() => router.replace('/map')} style={styles.emptyAction} />
         </ScrollView>
       ) : (
-        <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.list}>
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={styles.list}
+          // Tirer pour relire le relevé public : c'est lui qui fait passer une photo à « Publiée ».
+          refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={Palette.parisBlue} colors={[Palette.parisBlue]} />}>
           <Text style={styles.summary}>{summary}</Text>
+
+          {contributions.length ? (
+            <ContributionStatusStrip
+              items={contributions}
+              active={activeFilter}
+              onSelect={(status) => {
+                setStatusFilter(status);
+                setView('photos');
+              }}
+            />
+          ) : null}
 
           {state.count > 0 ? (
             <View style={styles.segment}>
               <SegmentedControl
                 value={view}
-                onChange={setView}
+                onChange={(next) => {
+                  setView(next);
+                  if (next === 'albums') setStatusFilter(undefined);
+                }}
                 options={[
                   { value: 'albums', label: `Balades · ${albums.length}` },
-                  { value: 'photos', label: `Photos · ${state.count}` },
+                  { value: 'photos', label: activeFilter ? `Photos · ${gridCaptures.length}/${state.count}` : `Photos · ${state.count}` },
                 ]}
               />
             </View>
@@ -272,19 +319,24 @@ export function FieldbookScreen() {
                   key={album.id}
                   album={album}
                   title={albumTitles[album.id] ?? defaultAlbumTitle(album)}
+                  statuses={contributionSummary(countPublicationStatuses(album.captures, findDetail))}
                   onPress={() => router.push({ pathname: '/album/[id]', params: { id: album.id } })}
                 />
               ))}
             </View>
           ) : (
             <View style={styles.grid}>
-              {state.captures.map((capture) => {
+              {activeFilter && FILTER_HINTS[activeFilter] ? (
+                <Text style={styles.filterHint}>{FILTER_HINTS[activeFilter]}</Text>
+              ) : null}
+              {gridCaptures.map((capture) => {
                 const reference = references.get(capture.id);
+                const status = statusOf(capture);
                 return (
                   <Pressable
                     key={capture.id}
                     accessibilityHint="Ouvre les actions de cette photo"
-                    accessibilityLabel={`${reference?.label ?? capture.stationName ?? 'Photo'}, ${formatDate(capture.createdAt)}`}
+                    accessibilityLabel={[reference?.label ?? capture.stationName ?? 'Photo', formatDate(capture.createdAt), status ? PUBLICATION_LABELS[status] : undefined].filter(Boolean).join(', ')}
                     accessibilityRole="button"
                     onPress={() => openMenu(capture)}
                     style={({ pressed }) => [styles.tile, { width: tileWidth }, pressed && styles.tilePressed]}>
@@ -302,6 +354,7 @@ export function FieldbookScreen() {
                           <Image source={reference.image} contentFit="cover" style={StyleSheet.absoluteFill} />
                         </View>
                       ) : null}
+                      {status ? <PublicationStatusPill status={status} short style={styles.tileStatus} /> : null}
                     </View>
                     <Text style={styles.tileTitle} numberOfLines={2}>{reference?.label ?? capture.stationName ?? `Point ${capture.stationId}`}</Text>
                     <Text style={styles.tileMeta} numberOfLines={1}>{formatDate(capture.createdAt)}</Text>
@@ -330,6 +383,8 @@ const styles = StyleSheet.create({
   emptyAction: { marginTop: Spacing.four, alignSelf: 'stretch' },
   list: { paddingHorizontal: Spacing.three, paddingTop: Spacing.one, paddingBottom: Spacing.six, gap: Spacing.three },
   summary: { ...Typography.body, color: Palette.inkSoft, fontFamily: Fonts.sans, fontWeight: '600' },
+  filterHint: { ...Typography.caption, width: '100%', color: Palette.inkSoft, fontFamily: Fonts.sans },
+  tileStatus: { position: 'absolute', top: Spacing.two, left: Spacing.two, maxWidth: '86%' },
   segment: {},
   albums: { gap: Spacing.three },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.twoHalf },

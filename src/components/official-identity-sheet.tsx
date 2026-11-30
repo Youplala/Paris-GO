@@ -1,4 +1,4 @@
-import { SymbolView } from 'expo-symbols';
+import { SymbolView } from '@/components/symbol';
 import { useState } from 'react';
 import {
   KeyboardAvoidingView,
@@ -6,12 +6,14 @@ import {
   Platform,
   Pressable,
   ScrollView,
+  StatusBar,
   StyleSheet,
   Text,
   TextInput,
   View,
   type TextInputProps,
 } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { PrimaryButton } from '@/components/primary-button';
 import { Fonts, HitSize, Kicker, Palette, Radius, Spacing, Typography } from '@/constants/theme';
@@ -79,94 +81,97 @@ export function OfficialIdentitySheet({
         setError(undefined);
       }}
       onRequestClose={onClose}>
-      <KeyboardAvoidingView
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-        style={styles.screen}>
-        <View style={styles.header}>
-          <View style={styles.headerCopy}>
-            <Text style={styles.kicker}>Formulaire officiel</Text>
-            <Text accessibilityRole="header" style={styles.title}>
-              Mes informations
-            </Text>
-          </View>
-          <Pressable
-            accessibilityLabel="Fermer"
-            accessibilityRole="button"
-            onPress={onClose}
-            style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
-            <SymbolView name="xmark" size={16} tintColor={Palette.ink} />
-          </Pressable>
-        </View>
-
-        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-          <View style={styles.notice}>
-            <SymbolView name="lock.fill" size={14} tintColor={Palette.lichen} />
-            <Text style={styles.noticeText}>
-              Enregistré uniquement sur cet appareil. Paris GO ne reçoit rien : ces informations
-              sont recopiées dans le formulaire de l’Observatoire, où vous cochez le règlement et
-              envoyez vous-même.
-            </Text>
-          </View>
-
-          <Field
-            label="Prénom NOM"
-            required
-            value={draft.fullName ?? ''}
-            onChangeText={update('fullName')}
-            autoComplete="name"
-            textContentType="name"
-            autoCapitalize="words"
-            returnKeyType="next"
-          />
-          <Field
-            label="E-mail"
-            required
-            value={draft.email ?? ''}
-            onChangeText={update('email')}
-            autoComplete="email"
-            textContentType="emailAddress"
-            keyboardType="email-address"
-            autoCapitalize="none"
-            autoCorrect={false}
-          />
-          <Field
-            label="Âge"
-            value={draft.age ?? ''}
-            onChangeText={update('age')}
-            keyboardType="number-pad"
-          />
-          <Field
-            label="Commune de résidence"
-            value={draft.residenceCity ?? ''}
-            onChangeText={update('residenceCity')}
-            autoComplete="postal-address-locality"
-            textContentType="addressCity"
-          />
-          <Field
-            label="Pays"
-            value={draft.country ?? ''}
-            onChangeText={update('country')}
-            autoComplete="country"
-            textContentType="countryName"
-          />
-
-          {error ? (
-            <Text accessibilityLiveRegion="polite" style={styles.error}>
-              {error}
-            </Text>
-          ) : null}
-
-          <PrimaryButton label="Enregistrer sur cet appareil" icon="checkmark" onPress={save} />
-          {initial ? (
+      <StatusBar barStyle="dark-content" />
+      <SafeAreaView edges={['top', 'bottom']} style={styles.screen}>
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+          style={styles.screen}>
+          <View style={styles.header}>
+            <View style={styles.headerCopy}>
+              <Text style={styles.kicker}>Formulaire officiel</Text>
+              <Text accessibilityRole="header" style={styles.title}>
+                Mes informations
+              </Text>
+            </View>
             <Pressable
+              accessibilityLabel="Fermer"
               accessibilityRole="button"
-              onPress={onForget}
-              style={({ pressed }) => [styles.forget, pressed && styles.pressed]}>
-              <Text style={styles.forgetText}>Oublier mes informations</Text>
+              onPress={onClose}
+              style={({ pressed }) => [styles.close, pressed && styles.pressed]}>
+              <SymbolView name="xmark" size={16} tintColor={Palette.ink} />
             </Pressable>
-          ) : null}
-        </ScrollView>
-      </KeyboardAvoidingView>
+          </View>
+
+          <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+            <View style={styles.notice}>
+              <SymbolView name="lock.fill" size={14} tintColor={Palette.lichen} />
+              <Text style={styles.noticeText}>
+                Enregistré uniquement sur cet appareil. Paris GO ne reçoit rien : ces informations
+                sont recopiées dans le formulaire de l’Observatoire, où vous cochez le règlement et
+                envoyez vous-même.
+              </Text>
+            </View>
+
+            <Field
+              label="Prénom NOM"
+              required
+              value={draft.fullName ?? ''}
+              onChangeText={update('fullName')}
+              autoComplete="name"
+              textContentType="name"
+              autoCapitalize="words"
+              returnKeyType="next"
+            />
+            <Field
+              label="E-mail"
+              required
+              value={draft.email ?? ''}
+              onChangeText={update('email')}
+              autoComplete="email"
+              textContentType="emailAddress"
+              keyboardType="email-address"
+              autoCapitalize="none"
+              autoCorrect={false}
+            />
+            <Field
+              label="Âge"
+              value={draft.age ?? ''}
+              onChangeText={update('age')}
+              keyboardType="number-pad"
+            />
+            <Field
+              label="Commune de résidence"
+              value={draft.residenceCity ?? ''}
+              onChangeText={update('residenceCity')}
+              autoComplete="postal-address-locality"
+              textContentType="addressCity"
+            />
+            <Field
+              label="Pays"
+              value={draft.country ?? ''}
+              onChangeText={update('country')}
+              autoComplete="country"
+              textContentType="countryName"
+            />
+
+            {error ? (
+              <Text accessibilityLiveRegion="polite" style={styles.error}>
+                {error}
+              </Text>
+            ) : null}
+
+            <PrimaryButton label="Enregistrer sur cet appareil" icon="checkmark" onPress={save} />
+            {initial ? (
+              <Pressable
+                accessibilityRole="button"
+                onPress={onForget}
+                style={({ pressed }) => [styles.forget, pressed && styles.pressed]}>
+                <Text style={styles.forgetText}>Oublier mes informations</Text>
+              </Pressable>
+            ) : null}
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
     </Modal>
   );
 }

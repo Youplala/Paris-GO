@@ -1,4 +1,4 @@
-import { SymbolView } from 'expo-symbols';
+import { SymbolView } from '@/components/symbol';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Fonts, Palette, Typography } from '@/constants/theme';

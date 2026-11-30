@@ -1,8 +1,8 @@
 import * as Haptics from 'expo-haptics';
 import type { ImageSource } from 'expo-image';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
-import { useEffect, useState } from 'react';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { SymbolView } from '@/components/symbol';
+import { useCallback, useEffect, useState } from 'react';
 import {
   Pressable,
   ScrollView,
@@ -19,8 +19,9 @@ import { BeforeAfterSlider } from '@/components/before-after-slider';
 import { CaptureCelebration } from '@/components/capture-celebration';
 import { IconButton } from '@/components/ui/icon-button';
 import { PrimaryButton } from '@/components/primary-button';
+import { PUBLICATION_TONES, PublicationStatusPill } from '@/components/publication-status-pill';
 import { SIMULATED_CAMERA_IMAGE } from '@/constants/demo';
-import { Fonts, Kicker, Palette, Spacing, Typography } from '@/constants/theme';
+import { Fonts, Kicker, Palette, Radius, Spacing, Typography } from '@/constants/theme';
 import { useBhvpImages } from '@/hooks/use-bhvp-images';
 import { useStationDetail } from '@/hooks/use-station-detail';
 import {
@@ -28,7 +29,9 @@ import {
   referenceUriOf,
   validatedHistoricalReferenceUri,
 } from '@/services/camera-reference';
-import { saveCapture } from '@/services/fieldbook';
+import { getSavedCaptures, saveCapture, type SavedCapture } from '@/services/fieldbook';
+import { capturePublicationStatus, type CapturePublicationStatus } from '@/services/official-publication';
+import { useStations } from '@/providers/stations-provider';
 import type { CaptureLocation } from '@/services/review-status';
 import { formatContributorName } from '@/utils/community-stats';
 
@@ -80,7 +83,25 @@ export function ReviewScreen() {
   }>();
   const [comparisonActive, setComparisonActive] = useState(false);
   const [celebrationDone, setCelebrationDone] = useState(false);
+  const [savedCapture, setSavedCapture] = useState<SavedCapture>();
+  const { findDetail } = useStations();
+  // Relu à chaque retour sur la fiche : le formulaire officiel peut avoir changé le statut entre-temps.
+  useFocusEffect(
+    useCallback(() => {
+      if (!savedCaptureId) return;
+      let cancelled = false;
+      void getSavedCaptures()
+        .then((captures) => {
+          if (!cancelled) setSavedCapture(captures.find((capture) => capture.id === savedCaptureId));
+        })
+        .catch(() => undefined);
+      return () => { cancelled = true; };
+    }, [savedCaptureId]),
+  );
   const isSimulated = simulated !== '0';
+  const publicationStatus: CapturePublicationStatus | undefined = savedCapture && !isSimulated
+    ? capturePublicationStatus(savedCapture, findDetail)
+    : undefined;
   const isArchiveSector = detail?.kind === 'archive-1970';
   const { images: archiveImages } = useBhvpImages(
     isArchiveSector ? detail?.archiveLinks : undefined,
@@ -259,16 +280,29 @@ export function ReviewScreen() {
                       : 'Gardée dans votre carnet.'}
                 </Text>
               </Animated.View>
-              {/* La contribution vient après, et elle est facultative. */}
-              <View style={styles.contribute}>
-                <PrimaryButton
-                  label="Contribuer à l’Observatoire"
-                  icon="paperplane.fill"
-                  variant="secondary"
-                  onPress={openObservatoire}
+              {publicationStatus && publicationStatus !== 'draft' ? (
+                <PublicationStatusCard
+                  status={publicationStatus}
+                  trackable={Boolean(savedCapture?.officialSubmissionId)}
+                  onOpenPublic={() => {
+                    if (savedCapture?.officialSubmissionId) {
+                      router.push({ pathname: '/station/[id]', params: { id: savedCapture.officialSubmissionId } });
+                    }
+                  }}
+                  onVerify={openObservatoire}
                 />
-                <Text style={styles.help}>Facultatif : vous vérifiez puis envoyez vous-même.</Text>
-              </View>
+              ) : (
+                // La contribution vient après, et elle est facultative.
+                <View style={styles.contribute}>
+                  <PrimaryButton
+                    label="Contribuer à l’Observatoire"
+                    icon="paperplane.fill"
+                    variant="secondary"
+                    onPress={openObservatoire}
+                  />
+                  <Text style={styles.help}>Facultatif : vous vérifiez puis envoyez vous-même.</Text>
+                </View>
+              )}
             </>
           ) : (
             <>
@@ -311,6 +345,35 @@ export function ReviewScreen() {
   );
 }
 
+const STATUS_COPY: Record<Exclude<CapturePublicationStatus, 'draft'>, string> = {
+  received: 'L’Observatoire a bien reçu cette photo. La modération peut prendre plusieurs jours, puis le relevé public est actualisé : Paris GO vous préviendra dès qu’elle y apparaît. Une absence prolongée n’indique pas un refus.',
+  published: 'Votre reprise est visible dans le relevé public de l’Observatoire, à côté de la photo de 1970.',
+  uncertain: 'L’envoi a été tenté, mais sa confirmation n’est pas arrivée. La photo a peut-être été déposée : vérifiez auprès de l’Observatoire avant tout nouvel envoi, pour éviter un doublon.',
+};
+
+/** Le statut de la contribution, à la place du bouton « Contribuer » : jamais de second envoi par mégarde. */
+function PublicationStatusCard({ status, trackable, onOpenPublic, onVerify }: {
+  status: Exclude<CapturePublicationStatus, 'draft'>;
+  trackable: boolean;
+  onOpenPublic: () => void;
+  onVerify: () => void;
+}) {
+  return (
+    <Animated.View entering={FadeIn.duration(220)} style={[styles.statusCard, { borderColor: PUBLICATION_TONES[status].background }]}>
+      <PublicationStatusPill status={status} size="regular" />
+      <Text style={styles.statusText}>{STATUS_COPY[status]}</Text>
+      {status === 'received' && !trackable ? (
+        <Text style={styles.statusNote}>Le reçu ne comportait pas d’identifiant : Paris GO ne pourra pas signaler automatiquement sa publication.</Text>
+      ) : null}
+      {status === 'published' ? (
+        <PrimaryButton label="Voir la fiche publique" icon="arrow.up.right" onPress={onOpenPublic} />
+      ) : status === 'uncertain' ? (
+        <PrimaryButton label="Vérifier le dépôt" icon="exclamationmark.circle.fill" variant="secondary" onPress={onVerify} />
+      ) : null}
+    </Animated.View>
+  );
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Palette.fog },
   celebrationWait: { backgroundColor: Palette.black },
@@ -328,6 +391,9 @@ const styles = StyleSheet.create({
   confirmation: { marginTop: Spacing.four, flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   confirmationText: { ...Typography.body, flex: 1, color: Palette.ink, fontFamily: Fonts.sans, fontWeight: '700' },
   contribute: { marginTop: Spacing.four },
+  statusCard: { marginTop: Spacing.four, padding: Spacing.three, gap: Spacing.twoHalf, borderRadius: Radius.large, borderWidth: 2, backgroundColor: Palette.white },
+  statusText: { ...Typography.body, color: Palette.ink, fontFamily: Fonts.sans },
+  statusNote: { ...Typography.caption, color: Palette.inkSoft, fontFamily: Fonts.sans },
   help: { ...Typography.body, marginTop: Spacing.twoHalf, color: Palette.inkSoft, fontFamily: Fonts.sans, textAlign: 'center' },
   saveError: { ...Typography.body, marginTop: Spacing.two, color: Palette.go, fontFamily: Fonts.sans, fontWeight: '700', textAlign: 'center' },
   retake: { minHeight: 52, marginTop: Spacing.three, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: Spacing.two },

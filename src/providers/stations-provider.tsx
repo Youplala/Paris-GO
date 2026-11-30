@@ -109,6 +109,7 @@ export function StationsProvider({ children }: PropsWithChildren) {
   }, [synchronise, synchronizer]);
 
   const refresh = useCallback(() => synchronise('manual'), [synchronise]);
+  const findDetail = useCallback((id: string) => buildStationDetail(snapshot, id), [snapshot]);
 
   const value = useMemo<StationsContextValue>(() => {
     const stations = buildStations(snapshot);
@@ -129,12 +130,12 @@ export function StationsProvider({ children }: PropsWithChildren) {
       refresh,
       totalOnline: stations.length,
       findStation: (id: string) => stationsById.get(id),
-      findDetail: (id: string) => buildStationDetail(snapshot, id),
+      findDetail,
       findContributorSubmissions: (name: string) =>
         buildContributorSubmissions(snapshot, name),
       findArchivePhotographer: (name: string) => buildArchivePhotographer(snapshot, name),
     };
-  }, [lastCheckedAt, refresh, refreshing, snapshot, syncError]);
+  }, [findDetail, lastCheckedAt, refresh, refreshing, snapshot, syncError]);
 
   return <StationsContext.Provider value={value}>{children}</StationsContext.Provider>;
 }

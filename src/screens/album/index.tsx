@@ -1,9 +1,8 @@
 import * as Haptics from 'expo-haptics';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { SymbolView } from 'expo-symbols';
+import { SymbolView } from '@/components/symbol';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  ActionSheetIOS,
   ActivityIndicator,
   KeyboardAvoidingView,
   Modal,
@@ -18,6 +17,7 @@ import {
 import MapView, { Marker, Polyline, type MapType } from 'react-native-maps';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useActionMenu } from '@/components/action-menu';
 import { PhotoPin } from '@/components/album/photo-pin';
 import { StepCarousel, type AlbumStep, type StepCarouselHandle } from '@/components/album/step-carousel';
 import { StepScrubber } from '@/components/album/step-scrubber';
@@ -25,10 +25,12 @@ import { GlassLabelButton } from '@/components/glass-icon-button';
 import { IconButton } from '@/components/ui/icon-button';
 import { Fonts, HitSize, Kicker, Palette, Radius, Shadow, Spacing, Typography } from '@/constants/theme';
 import { useAlbum } from '@/hooks/use-album';
+import { useStations } from '@/providers/stations-provider';
 import { groupRouteStops, partialRoute, type RouteStep } from '@/services/album-route';
 import { ALBUM_TITLE_MAX_LENGTH, normalizeAlbumTitle } from '@/services/album-titles';
 import { albumTitleStore } from '@/services/album-title-store';
 import { defaultAlbumTitle } from '@/services/albums';
+import { capturePublicationStatus } from '@/services/official-publication';
 
 /** Durées de la balade rejouée : la photo de 1970, puis la reprise, puis l'étape suivante. */
 const PLAY_ARCHIVE_MS = 1700;
@@ -44,6 +46,8 @@ export function AlbumScreen() {
   const mapRef = useRef<MapView>(null);
   const carouselRef = useRef<StepCarouselHandle>(null);
   const { loading, album, entries, stats, title, customTitle, setCustomTitle, day, yearsApart } = useAlbum(id);
+  const { findDetail } = useStations();
+  const menu = useActionMenu();
   const [renaming, setRenaming] = useState(false);
   const [draftTitle, setDraftTitle] = useState('');
   const [selected, setSelected] = useState(0);
@@ -63,8 +67,9 @@ export function AlbumScreen() {
         reference: entry.reference,
         referenceYear: entry.referenceYear,
         currentYear: entry.currentYear,
+        status: entry.capture.simulated ? undefined : capturePublicationStatus(entry.capture, findDetail),
       })),
-    [entries],
+    [entries, findDetail],
   );
 
   const route: RouteStep[] = useMemo(
@@ -214,10 +219,7 @@ export function AlbumScreen() {
       { label: 'Voir toute la balade', run: () => { setPlaying(false); flyToOverview(); } },
       { label: 'Renommer la balade', run: startRename },
     ];
-    ActionSheetIOS.showActionSheetWithOptions(
-      { options: [...actions.map((action) => action.label), 'Annuler'], cancelButtonIndex: actions.length },
-      (index) => actions[index]?.run(),
-    );
+    menu.open(undefined, actions);
   };
 
   const startRename = () => {
@@ -369,6 +371,7 @@ export function AlbumScreen() {
         />
       </View>
 
+      {menu.element}
       <Modal animationType="fade" transparent visible={renaming} onRequestClose={() => setRenaming(false)}>
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.renameRoot}>
           <Pressable accessibilityLabel="Annuler" onPress={() => setRenaming(false)} style={StyleSheet.absoluteFill} />

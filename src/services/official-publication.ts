@@ -1,0 +1,94 @@
+import type { SavedCapture } from '@/services/fieldbook-store';
+
+type PublishedPhoto = { id: string; hasRecapture: boolean; recaptureImage?: unknown };
+export type CapturePublicationStatus = 'draft' | 'uncertain' | 'received' | 'published';
+
+export function capturePublicationStatus(
+  capture: Pick<SavedCapture, 'simulated' | 'officialSubmission' | 'officialSubmissionId'>,
+  findPublished: (id: string) => PublishedPhoto | undefined,
+): CapturePublicationStatus {
+  if (capture.simulated) return 'draft';
+  if (capture.officialSubmission === 'uncertain') return 'uncertain';
+  if (capture.officialSubmission !== 'confirmed') return 'draft';
+  const photo = capture.officialSubmissionId ? findPublished(capture.officialSubmissionId) : undefined;
+  return photo?.id === capture.officialSubmissionId && photo?.hasRecapture && photo.recaptureImage
+    ? 'published' : 'received';
+}
+
+/** Libellés affichés sur chaque photo du Carnet, de l'album et de la fiche. */
+export const PUBLICATION_LABELS: Record<CapturePublicationStatus, string> = {
+  draft: 'À contribuer',
+  uncertain: 'Dépôt à vérifier',
+  received: 'En attente de publication',
+  published: 'Publiée',
+};
+
+/** Variante courte pour les vignettes de la grille, où la place manque. */
+export const PUBLICATION_SHORT_LABELS: Record<CapturePublicationStatus, string> = {
+  ...PUBLICATION_LABELS,
+  received: 'En attente',
+  uncertain: 'À vérifier',
+};
+
+/** Ordre de priorité : ce qui demande une action d'abord, les bonnes nouvelles ensuite. */
+export const PUBLICATION_STATUS_ORDER: readonly CapturePublicationStatus[] = ['uncertain', 'published', 'received', 'draft'];
+
+/** Le mot qui suit le nombre : « publiées », « en attente », « à vérifier ». */
+export function publicationCountWord(status: CapturePublicationStatus, count: number) {
+  switch (status) {
+    case 'published': return count > 1 ? 'publiées' : 'publiée';
+    case 'received': return 'en attente';
+    case 'uncertain': return 'à vérifier';
+    default: return 'à contribuer';
+  }
+}
+
+/** « 1 publiée », « 10 en attente », « 2 à vérifier », « 3 à contribuer ». */
+export function publicationCountLabel(status: CapturePublicationStatus, count: number) {
+  return `${count} ${publicationCountWord(status, count)}`;
+}
+
+/** Compte les statuts des vraies photos ; les aperçus de démo n'ont pas de statut. */
+export function countPublicationStatuses(
+  captures: readonly Pick<SavedCapture, 'simulated' | 'officialSubmission' | 'officialSubmissionId'>[],
+  findPublished: (id: string) => PublishedPhoto | undefined,
+): Record<CapturePublicationStatus, number> {
+  const counts: Record<CapturePublicationStatus, number> = { draft: 0, uncertain: 0, received: 0, published: 0 };
+  for (const capture of captures) {
+    if (capture.simulated) continue;
+    counts[capturePublicationStatus(capture, findPublished)] += 1;
+  }
+  return counts;
+}
+
+/** Les statuts de contribution présents, dans l'ordre de priorité, sans « à contribuer ». */
+export function contributionSummary(counts: Record<CapturePublicationStatus, number>) {
+  return PUBLICATION_STATUS_ORDER
+    .filter((status) => status !== 'draft' && counts[status] > 0)
+    .map((status) => ({ status, count: counts[status], label: publicationCountLabel(status, counts[status]) }));
+}
+
+/** Vérifie uniquement les identifiants du relevé public ; aucune identité ni photo envoyée. */
+export function createPublicationMonitor(dependencies: {
+  list: () => Promise<SavedCapture[]>;
+  markNotified: (capture: SavedCapture) => Promise<boolean>;
+  notify: (captures: SavedCapture[]) => void;
+}) {
+  // Les chargements successifs (embarqué, cache, mise à jour) sont traités dans l'ordre.
+  let queue: Promise<unknown> = Promise.resolve();
+  return {
+    check(findPublished: (id: string) => PublishedPhoto | undefined) {
+      const result = queue.then(async () => {
+        const captures = await dependencies.list();
+        const announced: SavedCapture[] = [];
+        for (const capture of captures) {
+          if (capture.officialPublicationNotified || capturePublicationStatus(capture, findPublished) !== 'published') continue;
+          if (await dependencies.markNotified(capture)) announced.push(capture);
+        }
+        if (announced.length) dependencies.notify(announced);
+      });
+      queue = result.catch(() => undefined);
+      return result;
+    },
+  };
+}

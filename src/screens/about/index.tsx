@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { SymbolView } from 'expo-symbols';
+import { SymbolView } from '@/components/symbol';
 import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -7,6 +7,8 @@ import { PROJECT_URL } from '@/constants/legal';
 import { Fonts, Palette, Radius, Spacing, TabBarClearance, Typography } from '@/constants/theme';
 
 const links = [
+  { label: 'L’Observatoire et la campagne', detail: 'Le projet participatif du CAUE de Paris', icon: 'safari' as const, url: 'https://observatoire-photo.paris/about' },
+  { label: 'Règlement et mode d’emploi', detail: 'Sur le site officiel : menu Aide, puis Règlement ou Mode d’emploi', icon: 'doc.text' as const, url: 'https://observatoire-photo.paris/' },
   { label: 'Le site de Paris GO', detail: 'Découvrir le projet', icon: 'safari' as const, url: 'https://youplala.github.io/reprise/' },
   { label: 'Le code sur GitHub', detail: 'Open source · licence MIT', icon: 'chevron.left.forwardslash.chevron.right' as const, url: PROJECT_URL },
   { label: 'Confidentialité', detail: 'Comprendre l’usage de vos données', icon: 'hand.raised' as const, url: 'https://youplala.github.io/reprise/confidentialite/' },
@@ -87,6 +89,14 @@ export function AboutScreen() {
             </Pressable>
           ))}
         </View>
+
+        <Text style={styles.body}>
+          L’Observatoire photo participatif des paysages parisiens invite chacun à photographier
+          un même lieu au fil du temps pour documenter les transformations de Paris. Le CAUE de
+          Paris porte cette démarche avec la Ville de Paris et la BHVP. Paris GO vous aide à
+          retrouver les points de vue et à préparer votre contribution ; l’Observatoire reçoit
+          les dépôts et décide de leur publication après modération.
+        </Text>
 
         <Text style={styles.promise}>Gratuite, sans compte et sans publicité.</Text>
         <Text style={styles.credits}>

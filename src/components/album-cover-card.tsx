@@ -1,12 +1,14 @@
 import { Image } from 'expo-image';
-import { SymbolView } from 'expo-symbols';
+import { SymbolView } from '@/components/symbol';
 import { useMemo } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
+import { PublicationStatusPill } from '@/components/publication-status-pill';
 import { YearPill } from '@/components/ui/year-pill';
 import { Fonts, Kicker, Palette, Radius, Spacing } from '@/constants/theme';
 import { useAlbumReferences } from '@/hooks/use-album-references';
 import { albumStats, formatAlbumDay, summarizePlaces, type Album } from '@/services/albums';
+import type { CapturePublicationStatus } from '@/services/official-publication';
 
 type AlbumCoverCardProps = {
   album: Album;
@@ -15,6 +17,8 @@ type AlbumCoverCardProps = {
   /** `compact` : vignette d'un carrousel (accueil) ; `full` : pleine largeur (carnet). */
   variant?: 'full' | 'compact';
   width?: number;
+  /** Statuts de contribution de la balade (« 1 publiée », « 3 en attente »), posés avec ses chiffres. */
+  statuses?: readonly { status: CapturePublicationStatus; label: string }[];
 };
 
 const SHADES = Array.from({ length: 10 }, (_, step) => 1 - step / 10);
@@ -23,7 +27,7 @@ const SHADES = Array.from({ length: 10 }, (_, step) => 1 - step / 10);
  * La balade comme une couverture de voyage : l'archive et la reprise côte à côte, plein cadre,
  * le titre posé sur la photo et les chiffres de la journée en pastilles.
  */
-export function AlbumCoverCard({ album, title, onPress, variant = 'full', width }: AlbumCoverCardProps) {
+export function AlbumCoverCard({ album, title, onPress, variant = 'full', width, statuses = [] }: AlbumCoverCardProps) {
   const references = useAlbumReferences(album.captures);
   const first = album.captures[0];
   const reference = references.get(first.id);
@@ -47,7 +51,7 @@ export function AlbumCoverCard({ album, title, onPress, variant = 'full', width 
   return (
     <Pressable
       accessibilityHint="Ouvre la balade sur la carte"
-      accessibilityLabel={`${title}, ${formatAlbumDay(album.id)}, ${chips.join(', ')}`}
+      accessibilityLabel={[title, formatAlbumDay(album.id), ...chips, ...statuses.map((item) => item.label)].join(', ')}
       accessibilityRole="button"
       onPress={onPress}
       style={({ pressed }) => [styles.card, { height, width }, pressed && styles.pressed]}>
@@ -78,6 +82,9 @@ export function AlbumCoverCard({ album, title, onPress, variant = 'full', width 
           )}
         </View>
         <View style={styles.chips}>
+          {statuses.map((item) => (
+            <PublicationStatusPill key={item.status} status={item.status} label={item.label} style={styles.status} />
+          ))}
           {chips.map((chip) => (
             <View key={chip} style={styles.chip}>
               <Text style={styles.chipText} numberOfLines={1}>{chip}</Text>
@@ -106,6 +113,7 @@ const styles = StyleSheet.create({
   title: { flex: 1, color: Palette.white, fontFamily: Fonts.display, fontWeight: '800', fontSize: 28, lineHeight: 31 },
   titleCompact: { fontSize: 22, lineHeight: 25 },
   go: { width: 34, height: 34, marginBottom: 1, borderRadius: 17, backgroundColor: Palette.go, alignItems: 'center', justifyContent: 'center' },
+  status: { alignSelf: 'center' },
   chips: { marginTop: Spacing.two, flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.one },
   chip: { paddingHorizontal: 9, paddingVertical: 3, borderRadius: Radius.pill, backgroundColor: 'rgba(255, 255, 255, 0.18)', borderWidth: StyleSheet.hairlineWidth, borderColor: 'rgba(255,255,255,0.35)', maxWidth: '100%' },
   chipText: { color: Palette.white, fontFamily: Fonts.sans, fontWeight: '700', fontSize: 13, lineHeight: 18 },

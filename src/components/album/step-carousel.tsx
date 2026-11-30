@@ -1,6 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { Image, type ImageSource } from 'expo-image';
-import { SymbolView } from 'expo-symbols';
+import { SymbolView } from '@/components/symbol';
 import { forwardRef, useCallback, useImperativeHandle, useRef } from 'react';
 import { Pressable, StyleSheet, Text, useWindowDimensions, View, type FlatList } from 'react-native';
 import Animated, {
@@ -11,8 +11,10 @@ import Animated, {
   type SharedValue,
 } from 'react-native-reanimated';
 
+import { PublicationStatusPill } from '@/components/publication-status-pill';
 import { YearPill } from '@/components/ui/year-pill';
 import { Fonts, Palette, Radius, Spacing } from '@/constants/theme';
+import { PUBLICATION_LABELS, type CapturePublicationStatus } from '@/services/official-publication';
 
 export type AlbumStep = {
   key: string;
@@ -22,6 +24,8 @@ export type AlbumStep = {
   reference?: ImageSource;
   referenceYear: number;
   currentYear: string;
+  /** Statut de contribution de cette reprise ; absent pour un aperçu de démo. */
+  status?: CapturePublicationStatus;
 };
 
 export type StepCarouselHandle = { scrollToIndex: (index: number) => void };
@@ -135,7 +139,7 @@ function StepCard({ step, index, total, width, interval, scrollX, showArchive, o
     <Animated.View style={[styles.card, { width }, animated]}>
       <Pressable
         accessibilityHint="Ouvre la comparaison de cette reprise"
-        accessibilityLabel={`Étape ${index + 1} sur ${total}, ${step.title}, ${step.subtitle}`}
+        accessibilityLabel={[`Étape ${index + 1} sur ${total}`, step.title, step.subtitle, step.status ? PUBLICATION_LABELS[step.status] : undefined].filter(Boolean).join(', ')}
         accessibilityRole="button"
         onPress={onOpen}
         style={StyleSheet.absoluteFill}>
@@ -149,6 +153,7 @@ function StepCard({ step, index, total, width, interval, scrollX, showArchive, o
           style={styles.yearPill}
         />
         <View style={styles.copy}>
+          {step.status ? <PublicationStatusPill status={step.status} style={styles.status} /> : null}
           <Text style={styles.title} numberOfLines={1}>{step.title}</Text>
           <Text style={styles.subtitle} numberOfLines={1}>{step.subtitle}</Text>
         </View>
@@ -188,6 +193,7 @@ const styles = StyleSheet.create({
   shade: { position: 'absolute', left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(8, 17, 22, 0.1)' },
   yearPill: { position: 'absolute', top: Spacing.three, left: Spacing.three },
   copy: { position: 'absolute', left: Spacing.threeHalf, right: Spacing.threeHalf, bottom: Spacing.threeHalf },
+  status: { marginBottom: Spacing.one },
   title: { color: Palette.white, fontFamily: Fonts.display, fontWeight: '800', fontSize: 24, lineHeight: 27 },
   subtitle: { marginTop: 2, color: 'rgba(255, 255, 255, 0.86)', fontFamily: Fonts.sans, fontWeight: '600', fontSize: 14, lineHeight: 19 },
   inset: {

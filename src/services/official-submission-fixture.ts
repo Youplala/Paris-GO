@@ -172,9 +172,16 @@ export const OFFICIAL_SUBMISSION_FIXTURE_HTML = `
           error.textContent = 'Ajoutez les deux photos avant de continuer.';
           return;
         }
-        document.body.innerHTML = '<h1>Merci pour votre contribution</h1><p>Contribution enregistrée en attente de modération.</p>';
+        document.body.innerHTML = '<div class="flash-message success"><h1>Merci pour votre contribution</h1><p>Contribution enregistrée en attente de modération.</p></div>';
       });
     </script>
   </body>
 </html>
 `;
+
+/** Images synthétiques de 1 pixel, utilisées uniquement par le serveur de recette local. */
+const fixturePng = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jYl8AAAAASUVORK5CYII=';
+export const OFFICIAL_FIXTURE_UPLOAD_FILES = {
+  reference: { base64: fixturePng, filename: 'test-reference.png', mimeType: 'image/png' as const, size: 68 },
+  current: { base64: fixturePng, filename: 'test-current.png', mimeType: 'image/png' as const, size: 68 },
+};

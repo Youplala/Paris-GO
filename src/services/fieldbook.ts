@@ -147,6 +147,20 @@ export async function updateCapturePreparation(id: string, preparation: CaptureP
   return store.update(id, { preparation });
 }
 
+export async function updateCaptureOfficialSubmission(id: string, officialSubmission: SavedCapture['officialSubmission'], officialSubmissionId?: string) {
+  return store.update(id, {
+    officialSubmission,
+    ...(officialSubmission === 'confirmed'
+      ? officialSubmissionId ? { officialSubmissionId } : {}
+      : { officialSubmissionId: undefined, officialPublicationNotified: false }),
+  });
+}
+
+export async function markCapturePublicationNotified(capture: SavedCapture) {
+  if (!capture.officialSubmissionId) return false;
+  return Boolean(await store.update(capture.id, { officialPublicationNotified: true }, capture.officialSubmissionId));
+}
+
 export async function deleteCapture(id: string) {
   return store.remove(id);
 }
