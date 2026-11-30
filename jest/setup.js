@@ -1,4 +1,3 @@
-/* global jest */
 // Reanimated 4.7 et Worklets 0.13 n'ont pas de module natif sous Jest. Le mock officiel de Worklets
 // remplace le runtime UI, mais Reanimated enregistre encore au chargement un gestionnaire
 // d'événements CSS que son implémentation JS refuse (`setCSSEventHandler` lève une erreur). Les

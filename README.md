@@ -44,6 +44,13 @@ Les tests Jest couvrent en priorité la persistance du carnet, le bridge du form
 la validation du snapshot et les utilitaires purs. L'export vérifie le bundle JavaScript iOS ; il
 ne remplace pas une validation sur iPhone ni un build EAS.
 
+Le lint racine (`expo lint .`) couvre les sources mobiles, les tests, les scripts et la
+configuration. Les globales Jest et Node sont déclarées par groupe de fichiers, sans relâcher les
+règles applicatives. Les sorties générées (`.expo/`, `dist/`, `web-build/`, `ios/`, `android/`)
+et le projet autonome `store-screenshots/` sont exclus ; ce dernier conserve ses propres
+dépendances et sa validation séparée. Le point explicite évite la portée par défaut d’Expo,
+limitée à `src/`, `app/` et `components/`.
+
 Sur Android, Google Maps requiert une clé native. La vraie valeur reste dans `.env.local` en local
 et dans les variables d’environnement EAS pour les builds distants :
 

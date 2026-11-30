@@ -7,8 +7,9 @@ const { useActionMenu } = require('@/components/action-menu');
 
 let api;
 function Harness() {
-  api = useActionMenu();
-  return api.element;
+  const menu = useActionMenu();
+  React.useEffect(() => { api = menu; });
+  return menu.element;
 }
 
 it('sur Android, toutes les actions restent accessibles, au-delà des trois boutons d’Alert', async () => {
