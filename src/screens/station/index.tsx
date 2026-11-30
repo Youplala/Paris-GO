@@ -1,7 +1,6 @@
 import * as Haptics from 'expo-haptics';
 import { Image, type ImageSource } from 'expo-image';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import * as Sharing from 'expo-sharing';
 import { SymbolView } from '@/components/symbol';
 import { useMemo, useRef, useState } from 'react';
 import {
@@ -9,8 +8,6 @@ import {
   Alert,
   FlatList,
   Linking,
-  Modal,
-  Platform,
   Pressable,
   ScrollView,
   Share,
@@ -18,26 +15,23 @@ import {
   Text,
   useWindowDimensions,
   View,
-  type ViewInstance,
 } from 'react-native';
 import MapView, { Circle, Marker, Polygon } from 'react-native-maps';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { captureRef } from 'react-native-view-shot';
 
 import { ArchiveFilmstrip } from '@/components/archive-filmstrip';
 import { BeforeAfterSlider } from '@/components/before-after-slider';
 import { ArchiveFacts, RecaptureFacts } from '@/components/photo-facts';
 import { GlassActionDock } from '@/components/glass-action-dock';
 import { ParisGoBadge } from '@/components/paris-go-badge';
-import { GlassSurface } from '@/components/glass-surface';
 import { PhotoViewer } from '@/components/photo-viewer';
 import { PrimaryButton } from '@/components/primary-button';
 import { SourcePill } from '@/components/source-pill';
 import { Fonts, Kicker, Palette, Radius, Shadow, Spacing, Surface, Typography } from '@/constants/theme';
-import { PROJECT_URL } from '@/constants/legal';
 import { PARIS_CENTER } from '@/data/archive';
 import { useBhvpImages } from '@/hooks/use-bhvp-images';
 import { usePlaceName } from '@/hooks/use-place-name';
+import { useComparisonShare } from '@/hooks/use-comparison-share';
 import { useStationDetail } from '@/hooks/use-station-detail';
 import { archiveLinkForImage } from '@/services/bhvp-images';
 import { historicalReferenceForFrame, referenceUriOf } from '@/services/camera-reference';
@@ -50,9 +44,8 @@ import {
   type FilmstripFilter,
 } from '@/utils/archive-frames';
 import { buildPhotoReportDraft, launchPhotoReport } from '@/utils/photo-report';
+import { archiveCredit, shareMessage } from '@/utils/share-message';
 
-const BHVP_NAME = 'Bibliothèque historique de la Ville de Paris';
-const PARIS_1970_FUND = 'Fonds « C’était Paris en 1970 »';
 
 export function StationScreen() {
   const router = useRouter();
@@ -69,7 +62,7 @@ export function StationScreen() {
   const { detail, summary, loading } = useStationDetail(id);
   const placeName = usePlaceName();
   const heroPagerRef = useRef<FlatList<ImageSource>>(null);
-  const shareCardRef = useRef<ViewInstance>(null);
+  const comparisonShare = useComparisonShare();
   const archiveCount = detail?.archiveLinks.length || summary?.frameCount || 0;
   const [selectedIndex, setSelectedIndex] = useState(() => {
     const requested = Number.parseInt(frame ?? '', 10);
@@ -79,8 +72,6 @@ export function StationScreen() {
   const [comparisonViewerIndex, setComparisonViewerIndex] = useState(0);
   const [viewerVisible, setViewerVisible] = useState(false);
   const [comparisonActive, setComparisonActive] = useState(false);
-  const [sharingCard, setSharingCard] = useState(false);
-  const [shareMenuVisible, setShareMenuVisible] = useState(false);
   // 1970 / aujourd'hui : le choix suit l'utilisateur d'une photo refaite à l'autre.
   const [showRecapture, setShowRecapture] = useState(false);
   const [filmstripFilter, setFilmstripFilter] = useState<FilmstripFilter>('all');
@@ -131,15 +122,8 @@ export function StationScreen() {
   const referenceImage = detail?.referenceImage;
   const recaptureImage = detail?.recaptureImage;
   const hasComparison = Boolean(detail?.hasRecapture && referenceImage && recaptureImage);
-  const referenceCreditTitle = `${referenceYear} · ${referenceAuthorDisplay ?? 'Auteur non renseigné'}`;
-  const referenceCreditSource =
-    referenceYear === 1970
-      ? `${BHVP_NAME} · ${PARIS_1970_FUND}`
-      : 'Observatoire photo participatif des paysages parisiens · CAUE de Paris';
-  const currentCredit = `Photo 2026 · ${currentAuthorDisplay ?? 'Contributeur·rice non renseigné·e'}`;
   const coordinate = detail?.coordinate ?? summary?.coordinate ?? PARIS_CENTER;
   const recaptureYearLabel = detail?.recaptureDate?.slice(0, 4) || 'Aujourd’hui';
-  const shareUrl = PROJECT_URL;
   // La paire montrée en plein écran : la reprise de l'Observatoire, ou la photo de la planche
   // sélectionnée et sa reprise la plus récente.
   const comparisonPair =
@@ -299,51 +283,19 @@ export function StationScreen() {
     );
   };
 
-  const shareComparisonCard = async () => {
-    if (!shareCardRef.current || sharingCard) return;
-    setSharingCard(true);
-    try {
-      const available = await Sharing.isAvailableAsync();
-      if (!available) {
-        await Share.share({
-          title: `Avant/après · ${title}`,
-          message: `Découvrez « ${title} » avant et aujourd’hui dans Paris GO.\n${referenceCreditTitle} · ${referenceCreditSource}\n${currentCredit}\n${shareUrl}`,
-        });
-        return;
-      }
-      const uri = await captureRef(shareCardRef, {
-        format: 'png',
-        quality: 1,
-        result: 'tmpfile',
-      });
-      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-      await Sharing.shareAsync(uri, {
-        dialogTitle: `Partager l’avant/après · ${title}`,
-        mimeType: 'image/png',
-        UTI: 'public.png',
-      });
-    } catch {
-      Alert.alert(
-        'Partage indisponible',
-        'La carte avant/après n’a pas pu être préparée. Vous pouvez toujours partager son lien.',
-      );
-    } finally {
-      setSharingCard(false);
-    }
-  };
-
-  const shareRepriseLink = async () => {
-    const message = `Découvrez « ${title} » en ${referenceYear} et aujourd’hui avec Paris GO.\n${referenceCreditTitle} · ${referenceCreditSource}\n${currentCredit}`;
+  const shareComparison = () => {
+    if (!referenceImage || !recaptureImage) return;
     void Haptics.selectionAsync();
-    try {
-      await Share.share(
-        Platform.OS === 'ios'
-          ? { title: `Avant/après · ${title}`, message, url: shareUrl }
-          : { title: `Avant/après · ${title}`, message: `${message}\n${shareUrl}` },
-      );
-    } catch {
-      Alert.alert('Partage indisponible', 'Le lien Paris GO n’a pas pu être partagé.');
-    }
+    void comparisonShare.share({
+      title,
+      before: referenceImage,
+      after: recaptureImage,
+      beforeYear: referenceYear,
+      afterYear: detail?.recaptureDate?.slice(0, 4) || '2026',
+      beforeCredit: archiveCredit(referenceYear, referenceAuthorDisplay),
+      afterCredit: `${currentAuthorDisplay ?? 'Contributeur·rice non renseigné·e'} · Observatoire photo participatif`,
+      message: shareMessage({ place: title, beforeYear: referenceYear, mine: false }),
+    });
   };
 
   return (
@@ -768,138 +720,7 @@ export function StationScreen() {
           </Text>
         </View>
       </ScrollView>
-      {hasComparison && referenceImage && recaptureImage ? (
-        <View
-          accessibilityElementsHidden
-          importantForAccessibility="no-hide-descendants"
-          pointerEvents="none"
-          style={[styles.shareCaptureHost, { left: -screenWidth * 2, width: screenWidth - 32 }]}>
-          <View ref={shareCardRef} collapsable={false} style={styles.shareExportCard}>
-            <View style={styles.shareExportHeader}>
-              <Text style={styles.shareExportKicker}>PARIS · AVANT / AUJOURD’HUI</Text>
-              <Text style={styles.shareExportTitle}>{title}</Text>
-            </View>
-            <View style={styles.shareExportPhotos}>
-              <View style={styles.shareExportPhoto}>
-                <Image source={referenceImage} style={StyleSheet.absoluteFill} contentFit="cover" />
-                <View style={[styles.shareExportYear, styles.shareExportYearBefore]}>
-                  <Text style={styles.shareExportYearText}>{referenceYear}</Text>
-                </View>
-              </View>
-              <View style={styles.shareExportPhoto}>
-                <Image source={recaptureImage} style={StyleSheet.absoluteFill} contentFit="cover" />
-                <View style={[styles.shareExportYear, styles.shareExportYearAfter]}>
-                  <Text style={styles.shareExportYearText}>2026</Text>
-                </View>
-              </View>
-              <View style={styles.shareExportDivider} />
-            </View>
-            <View style={styles.shareExportFooter}>
-              <View style={styles.shareExportCredits}>
-                <Text style={styles.recaptureArchiveCredit} numberOfLines={1}>
-                  {referenceCreditTitle.toLocaleUpperCase('fr-FR')}
-                </Text>
-                <Text style={styles.recaptureCredit} numberOfLines={2}>
-                  {referenceCreditSource}
-                </Text>
-                <Text style={styles.recaptureCredit} numberOfLines={1}>
-                  {currentCredit}
-                </Text>
-              </View>
-              <Text style={styles.parisGoSignature}>Paris GO</Text>
-            </View>
-          </View>
-        </View>
-      ) : null}
-      {hasComparison && referenceImage && recaptureImage ? (
-        <Modal
-          animationType="fade"
-          onRequestClose={() => setShareMenuVisible(false)}
-          statusBarTranslucent
-          transparent
-          visible={shareMenuVisible}>
-          <View style={styles.shareModalRoot}>
-            <Pressable
-              accessibilityLabel="Fermer les options de partage"
-              onPress={() => setShareMenuVisible(false)}
-              style={StyleSheet.absoluteFill}
-            />
-            <SafeAreaView edges={['bottom']} style={styles.shareSheet}>
-              <GlassSurface
-                tintColor="rgba(250, 247, 242, 0.86)"
-                variant="regular"
-              />
-              <View style={styles.shareSheetContent}>
-                <View style={styles.shareSheetHandle} />
-                <View style={styles.shareSheetHeader}>
-                  <View style={styles.shareSheetHeading}>
-                    <Text style={styles.shareSheetKicker}>PARTAGER</Text>
-                    <Text style={styles.shareSheetTitle}>Cet avant/après</Text>
-                  </View>
-                  <Pressable
-                    accessibilityLabel="Fermer"
-                    onPress={() => setShareMenuVisible(false)}
-                    style={({ pressed }) => [
-                      styles.shareSheetClose,
-                      pressed && styles.pressed,
-                    ]}>
-                    <SymbolView name="xmark" size={13} tintColor={Palette.ink} />
-                  </Pressable>
-                </View>
-
-                <Pressable
-                  accessibilityHint="Ouvre le menu de partage avec une image prête à publier"
-                  accessibilityLabel="Partager la carte avant après"
-                  accessibilityRole="button"
-                  onPress={() => {
-                    setShareMenuVisible(false);
-                    setTimeout(() => void shareComparisonCard(), 220);
-                  }}
-                  style={({ pressed }) => [
-                    styles.shareOption,
-                    pressed && styles.shareOptionPressed,
-                  ]}>
-                  <View style={styles.shareOptionPreview}>
-                    <Image source={referenceImage} style={styles.shareOptionPhoto} contentFit="cover" />
-                    <Image source={recaptureImage} style={styles.shareOptionPhoto} contentFit="cover" />
-                  </View>
-                  <View style={styles.shareOptionCopy}>
-                    <Text style={styles.shareOptionTitle}>La carte avant/après</Text>
-                    <Text style={styles.shareOptionText}>
-                      Deux images côte à côte, prêtes à publier.
-                    </Text>
-                  </View>
-                  <SymbolView name="chevron.right" size={13} tintColor={Palette.inkSoft} />
-                </Pressable>
-
-                <Pressable
-                  accessibilityHint="Partage un lien qui ouvre cette photo dans Paris GO"
-                  accessibilityLabel="Partager le lien Paris GO"
-                  accessibilityRole="button"
-                  onPress={() => {
-                    setShareMenuVisible(false);
-                    setTimeout(() => void shareRepriseLink(), 220);
-                  }}
-                  style={({ pressed }) => [
-                    styles.shareOption,
-                    pressed && styles.shareOptionPressed,
-                  ]}>
-                  <View style={styles.shareOptionIcon}>
-                    <SymbolView name="link" size={18} tintColor={Palette.parisBlue} />
-                  </View>
-                  <View style={styles.shareOptionCopy}>
-                    <Text style={styles.shareOptionTitle}>Le lien Paris GO</Text>
-                    <Text style={styles.shareOptionText}>
-                      Pour ouvrir directement cette photo dans l’app.
-                    </Text>
-                  </View>
-                  <SymbolView name="chevron.right" size={13} tintColor={Palette.inkSoft} />
-                </Pressable>
-              </View>
-            </SafeAreaView>
-          </View>
-        </Modal>
-      ) : null}
+      {comparisonShare.card}
       {selectedImage && !viewerVisible ? (
         <View
           pointerEvents="box-none"
@@ -920,11 +741,8 @@ export function StationScreen() {
                     label: 'Partager',
                     systemImage: 'square.and.arrow.up',
                     accessibilityLabel: 'Partager cet avant après',
-                    loading: sharingCard,
-                    onPress: () => {
-                      void Haptics.selectionAsync();
-                      setShareMenuVisible(true);
-                    },
+                    loading: comparisonShare.sharing,
+                    onPress: shareComparison,
                   }
                 : undefined
             }
@@ -1299,190 +1117,6 @@ const styles = StyleSheet.create({
   shareButtonPressed: {
     opacity: 0.82,
     transform: [{ scale: 0.985 }],
-  },
-  shareCaptureHost: {
-    position: 'absolute',
-    top: 0,
-  },
-  shareModalRoot: {
-    flex: 1,
-    justifyContent: 'flex-end',
-    paddingHorizontal: Spacing.two,
-    paddingBottom: Spacing.two,
-    backgroundColor: 'rgba(8, 17, 22, 0.3)',
-  },
-  shareSheet: {
-    overflow: 'hidden',
-    borderRadius: Radius.large,
-    backgroundColor: 'rgba(250, 247, 242, 0.86)',
-    ...Shadow.card,
-  },
-  shareSheetContent: {
-    paddingHorizontal: Spacing.three,
-    paddingTop: Spacing.two,
-    paddingBottom: Spacing.three,
-  },
-  shareSheetHandle: {
-    alignSelf: 'center',
-    width: 36,
-    height: 4,
-    marginBottom: Spacing.twoHalf,
-    borderRadius: 2,
-    backgroundColor: 'rgba(22, 42, 54, 0.2)',
-  },
-  shareSheetHeader: {
-    marginBottom: Spacing.twoHalf,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-  },
-  shareSheetHeading: {
-    flex: 1,
-  },
-  shareSheetKicker: {
-    ...Typography.caption,
-    color: Palette.copper,
-    fontFamily: Fonts.display,
-    fontWeight: '700',
-    letterSpacing: 0.7,
-  },
-  shareSheetTitle: {
-    ...Typography.body,
-    marginTop: Spacing.half,
-    color: Palette.ink,
-    fontFamily: Fonts.display,
-    fontWeight: '700',
-  },
-  shareSheetClose: {
-    width: 34,
-    height: 34,
-    borderRadius: 17,
-    backgroundColor: 'rgba(255,255,255,0.72)',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  shareOption: {
-    minHeight: 74,
-    marginTop: Spacing.two,
-    padding: Spacing.two,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: 'rgba(38, 61, 75, 0.14)',
-    borderRadius: Radius.medium,
-    backgroundColor: 'rgba(255,255,255,0.7)',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  shareOptionPressed: {
-    backgroundColor: 'rgba(224, 235, 238, 0.9)',
-    transform: [{ scale: 0.99 }],
-  },
-  shareOptionPreview: {
-    width: 62,
-    height: 50,
-    overflow: 'hidden',
-    borderRadius: Radius.small,
-    backgroundColor: Palette.blueMist,
-    flexDirection: 'row',
-  },
-  shareOptionPhoto: {
-    flex: 1,
-    height: 50,
-  },
-  shareOptionIcon: {
-    width: 50,
-    height: 50,
-    borderRadius: 15,
-    backgroundColor: Palette.blueMist,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  shareOptionCopy: {
-    flex: 1,
-  },
-  shareOptionTitle: {
-    ...Typography.body,
-    color: Palette.ink,
-    fontFamily: Fonts.sans,
-    fontWeight: '700',
-  },
-  shareOptionText: {
-    ...Typography.caption,
-    marginTop: Spacing.half,
-    color: Palette.inkSoft,
-    fontFamily: Fonts.sans,
-  },
-  shareExportCard: {
-    overflow: 'hidden',
-    borderRadius: Radius.large,
-    backgroundColor: Palette.white,
-  },
-  shareExportHeader: {
-    padding: Spacing.three,
-    backgroundColor: Palette.white,
-  },
-  shareExportKicker: {
-    ...Typography.caption,
-    color: Palette.copper,
-    fontFamily: Fonts.display,
-    fontWeight: '700',
-    letterSpacing: 0.7,
-  },
-  shareExportTitle: {
-    ...Typography.display,
-    marginTop: Spacing.one,
-    color: Palette.ink,
-    fontFamily: Fonts.display,
-    fontWeight: '700',
-  },
-  shareExportPhotos: {
-    height: 280,
-    flexDirection: 'row',
-  },
-  shareExportPhoto: {
-    flex: 1,
-    overflow: 'hidden',
-    backgroundColor: Palette.blueMist,
-  },
-  shareExportDivider: {
-    position: 'absolute',
-    top: 0,
-    bottom: 0,
-    left: '50%',
-    width: 2,
-    marginLeft: -1,
-    backgroundColor: Palette.white,
-  },
-  shareExportYear: {
-    position: 'absolute',
-    top: Spacing.two,
-    paddingHorizontal: Spacing.two,
-    paddingVertical: Spacing.one,
-    borderRadius: Radius.pill,
-  },
-  shareExportYearBefore: {
-    left: Spacing.two,
-    backgroundColor: Palette.copper,
-  },
-  shareExportYearAfter: {
-    right: Spacing.two,
-    backgroundColor: Palette.parisBlue,
-  },
-  shareExportYearText: {
-    ...Typography.caption,
-    color: Palette.white,
-    fontFamily: Fonts.display,
-    fontWeight: '700',
-  },
-  shareExportFooter: {
-    minHeight: 82,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.twoHalf,
-    gap: Spacing.two,
-    backgroundColor: Palette.white,
-  },
-  shareExportCredits: {
-    flex: 1,
   },
   reportButton: {
     alignSelf: 'flex-start',

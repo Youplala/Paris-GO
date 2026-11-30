@@ -1,6 +1,5 @@
 import { Image } from 'expo-image';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
-import * as Sharing from 'expo-sharing';
 import { SymbolView } from '@/components/symbol';
 import { useCallback, useMemo, useState } from 'react';
 import * as Haptics from 'expo-haptics';
@@ -10,7 +9,6 @@ import {
   Pressable,
   RefreshControl,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -39,7 +37,10 @@ import {
   Typography,
 } from '@/constants/theme';
 import { useAlbumReferences } from '@/hooks/use-album-references';
+import { useComparisonShare } from '@/hooks/use-comparison-share';
 import { usePlaceName } from '@/hooks/use-place-name';
+import { shareReprise } from '@/services/share-reprise';
+import { archiveCredit, shareMessage } from '@/utils/share-message';
 import { albumTitleStore } from '@/services/album-title-store';
 import type { AlbumTitles } from '@/services/album-titles';
 import { albumDayKey, defaultAlbumTitle, groupCapturesIntoAlbums, suggestNextPhoto } from '@/services/albums';
@@ -152,18 +153,28 @@ export function FieldbookScreen() {
     });
   };
 
-  const share = async (capture: SavedCapture) => {
-    if (capture.imageUri && (await Sharing.isAvailableAsync())) {
-      await Sharing.shareAsync(capture.imageUri, {
-        dialogTitle: 'Partager cette reprise',
-        mimeType: 'image/jpeg',
-        UTI: 'public.jpeg',
+  // Une seule action : la carte avant/après, un petit texte et le lien partent ensemble.
+  const share = (capture: SavedCapture) => {
+    const reference = references.get(capture.id);
+    const place = reference?.label
+      ?? (capture.stationName ? placeName(capture.stationId, capture.stationName) : 'Paris');
+    const beforeYear = reference?.year ?? 1970;
+    const message = shareMessage({ place, beforeYear, mine: true });
+    if (reference?.image && capture.imageUri) {
+      void comparisonShare.share({
+        title: place,
+        before: reference.image,
+        after: { uri: capture.imageUri },
+        beforeYear,
+        afterYear: capture.createdAt.slice(0, 4),
+        beforeCredit: archiveCredit(beforeYear, reference.author),
+        afterCredit: 'Ma reprise · Paris GO',
+        message,
+        fallbackImageUri: capture.imageUri,
       });
       return;
     }
-    await Share.share({
-      message: `Ma photo de ${capture.stationName ?? 'Paris'}, 1970 et aujourd’hui, avec Paris GO.`,
-    });
+    void shareReprise({ title: place, message, imageUri: capture.imageUri });
   };
 
   const confirmDelete = (capture: SavedCapture) => {
@@ -225,6 +236,7 @@ export function FieldbookScreen() {
   const references = useAlbumReferences(captures);
   const placeName = usePlaceName();
   const menu = useActionMenu();
+  const comparisonShare = useComparisonShare();
   const tileWidth = (width - Spacing.three * 2 - Spacing.twoHalf) / 2;
 
   const openMenu = (capture: SavedCapture) => {
@@ -241,7 +253,7 @@ export function FieldbookScreen() {
     const actions: MenuAction[] = [
       { label: status === 'received' ? 'Voir la comparaison et le statut' : 'Comparer avec la photo d’archive', run: () => compare(capture) },
       ...(contribution ? [contribution] : []),
-      { label: 'Partager', run: () => void share(capture) },
+      { label: 'Partager', run: () => share(capture) },
       { label: 'Supprimer', run: () => confirmDelete(capture), destructive: true },
     ];
     menu.open(references.get(capture.id)?.label ?? capture.stationName ?? 'Reprise', actions);
@@ -252,6 +264,7 @@ export function FieldbookScreen() {
     <View style={styles.screen}>
       <ScreenHeader kicker="Paris GO" title="Mes photos" />
       {menu.element}
+      {comparisonShare.card}
 
       {loading ? (
         <View style={styles.center}>

@@ -13,3 +13,6 @@ jest.mock('react-native-reanimated/src/css/native/proxy', () => ({
   ...jest.requireActual('react-native-reanimated/src/css/native/proxy'),
   setCSSEventHandler: () => {},
 }));
+
+// react-native-share n'a pas de module natif sous Jest.
+jest.mock('react-native-share', () => ({ __esModule: true, default: { open: jest.fn(() => Promise.resolve({ success: true })) } }));
