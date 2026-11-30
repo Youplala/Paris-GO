@@ -25,7 +25,7 @@ export function PublicationNotifier() {
           { text: single ? 'Voir ma photo' : 'Voir le Carnet', onPress: () => {
             if (single && captures[0].officialSubmissionId) {
               router.push({ pathname: '/station/[id]', params: { id: captures[0].officialSubmissionId } });
-            } else router.push('/fieldbook');
+            } else router.push({ pathname: '/fieldbook', params: { status: 'published' } });
           } },
         ],
       );

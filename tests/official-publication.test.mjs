@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { capturePublicationStatus, createPublicationMonitor } from '../src/services/official-publication.ts';
+import { capturePublicationStatus, contributionSummary, countPublicationStatuses, createPublicationMonitor, PUBLICATION_LABELS } from '../src/services/official-publication.ts';
 
 const capture = { id: 'local-1', simulated: false, officialSubmission: 'confirmed', officialSubmissionId: '1abc' };
 const photo = { id: '1abc', hasRecapture: true, recaptureImage: 'public.jpg' };
@@ -49,4 +49,19 @@ test('un problème de stockage ne marque pas de succès et un scan ultérieur pe
   fail = false;
   await monitor.check(() => photo);
   assert.equal(notified, true);
+});
+
+test('les statuts se comptent par photo, sans démo, et se résument par priorité', () => {
+  const pending = Array.from({ length: 10 }, (_, index) => ({ ...capture, officialSubmissionId: `p${index}` }));
+  const counts = countPublicationStatuses([
+    ...pending,
+    capture,
+    { ...capture, officialSubmission: 'uncertain', officialSubmissionId: undefined },
+    { ...capture, officialSubmission: undefined, officialSubmissionId: undefined },
+    { ...capture, simulated: true },
+  ], id => id === '1abc' ? photo : undefined);
+  assert.deepEqual(counts, { draft: 1, uncertain: 1, received: 10, published: 1 });
+  assert.deepEqual(contributionSummary(counts).map(item => item.label), ['1 à vérifier', '1 publiée', '10 en attente']);
+  assert.deepEqual(contributionSummary({ draft: 3, uncertain: 0, received: 0, published: 2 }).map(item => item.label), ['2 publiées']);
+  assert.deepEqual(Object.values(PUBLICATION_LABELS), ['À contribuer', 'Dépôt à vérifier', 'En attente de publication', 'Publiée']);
 });

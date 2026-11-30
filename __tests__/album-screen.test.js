@@ -93,6 +93,14 @@ it('ouvre la balade sur la carte : titre, chiffres, tracé, repères et une cart
   expect(sources).not.toContain('file:///captures/autre-jour.jpg');
 });
 
+it('chaque carte d’étape porte le statut de contribution de sa photo', async () => {
+  await render();
+  expect(texts().filter((text) => text === 'À contribuer')).toHaveLength(2);
+  const card = renderer.root.findAll((node) => typeof node.props.onPress === 'function'
+    && (node.props.accessibilityLabel ?? '').startsWith('Étape 1 sur 2'))[0];
+  expect(card.props.accessibilityLabel).toMatch(/À contribuer$/);
+});
+
 it('rejoue la balade : la caméra vole d’étape en étape, 1970 puis aujourd’hui, puis revient à la vue d’ensemble', async () => {
   await render();
   await act(async () => pressable('Revivre la balade').props.onPress());

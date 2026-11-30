@@ -54,3 +54,17 @@ it('un retour au premier plan vérifie aussi le relevé déjà chargé', async (
   await act(async () => foreground('active'));
   expect(alert).toHaveBeenCalledTimes(1);
 });
+
+it('plusieurs publications simultanées : une seule alerte, qui ouvre le Carnet filtré sur les publiées', async () => {
+  mockCaptures = Array.from({ length: 3 }, (_, index) => ({ id: `local-${index}`, officialSubmission: 'confirmed', officialSubmissionId: `official-${index}` }))
+    .concat([{ id: 'attente', officialSubmission: 'confirmed', officialSubmissionId: 'pending' }]);
+  mockContext.findDetail = id => id.startsWith('official-') ? { id, hasRecapture: true, recaptureImage: 'public.jpg' } : undefined;
+  await act(async () => { renderer = create(<PublicationNotifier />); });
+  expect(alert).toHaveBeenCalledTimes(1);
+  expect(alert.mock.calls[0][0]).toBe('Vos photos sont publiées !');
+  expect(alert.mock.calls[0][1]).toContain('3 de vos contributions');
+  alert.mock.calls[0][2].find(button => button.text === 'Voir le Carnet').onPress();
+  expect(mockPush).toHaveBeenCalledWith({ pathname: '/fieldbook', params: { status: 'published' } });
+  await act(async () => foreground('active'));
+  expect(alert).toHaveBeenCalledTimes(1);
+});

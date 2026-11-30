@@ -100,6 +100,18 @@ const MATERIAL_SYMBOLS: Partial<Record<SFSymbolName, AndroidSymbol>> = {
   'wifi.exclamationmark': 'wifi_off',
   xmark: 'close',
   'xmark.circle.fill': 'cancel',
+  'books.vertical': 'library_books',
+  'checkmark.seal.fill': 'verified',
+  film: 'movie',
+  'mappin.and.ellipse': 'pin_drop',
+  paperplane: 'send',
+  'paperplane.fill': 'send',
+  'person.crop.circle': 'account_circle',
+  'rectangle.portrait': 'crop_portrait',
+  'signpost.right': 'signpost',
+  'square.and.arrow.down': 'download',
+  'square.grid.2x2': 'grid_view',
+  'text.quote': 'format_quote',
 };
 
 /**
