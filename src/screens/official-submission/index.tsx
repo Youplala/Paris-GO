@@ -217,6 +217,8 @@ export function OfficialSubmissionScreen() {
   // `object` rétablit le type attendu, en attendant une version qui revienne à `P = {}`.
   const webViewRef = useRef<WebView<object>>(null);
   const submissionAttempted = useRef(false);
+  const submissionDocumentId = useRef<string | undefined>(undefined);
+  const postNavigationAccepted = useRef(false);
   const [submissionStatus, setSubmissionStatus] = useState<'editing' | 'sending' | 'uncertain' | 'success'>('editing');
   const [previousAttempt, setPreviousAttempt] = useState(false);
   const [savedCaptureDate, setSavedCaptureDate] = useState<string>();
@@ -244,6 +246,7 @@ export function OfficialSubmissionScreen() {
     currentPreparation,
     referencePreparation,
     fixtureScenario,
+    imported,
   } = useLocalSearchParams<{
     id: string;
     frame?: string;
@@ -257,8 +260,11 @@ export function OfficialSubmissionScreen() {
     currentPreparation?: string;
     referencePreparation?: string;
     fixtureScenario?: string;
+    imported?: string;
   }>();
   const authorizationKey = JSON.stringify([id, uri, captureId]);
+  const [savedCaptureImported, setSavedCaptureImported] = useState(false);
+  const isImported = imported === '1' || savedCaptureImported;
   const [captureAuthorization, setCaptureAuthorization] = useState<{ key: string; uri?: string }>();
   const authorizationPending = captureAuthorization?.key !== authorizationKey;
   const authorizedCurrentUri = authorizationPending ? undefined : captureAuthorization?.uri;
@@ -271,10 +277,11 @@ export function OfficialSubmissionScreen() {
       ));
       if (authorized && captureId) {
         const capture = (await getSavedCaptures()).find((item) => item.id === captureId && item.imageUri === uri);
+        if (!cancelled) setSavedCaptureImported(capture?.imported === true);
         if (!cancelled && capture?.createdAt && Number.isFinite(Date.parse(capture.createdAt))) {
           setSavedCaptureDate(capture.createdAt);
         }
-        if (!cancelled && capture?.officialSubmission) {
+        if (!cancelled && !OFFICIAL_SUBMISSION_FIXTURE_ENABLED && capture?.officialSubmission) {
           submissionAttempted.current = true;
           setSubmissionStatus(capture.officialSubmission === 'confirmed' ? 'success' : 'uncertain');
           setPreviousAttempt(true);
@@ -326,7 +333,10 @@ export function OfficialSubmissionScreen() {
   const [validationMessage, setValidationMessage] = useState<string>();
   useEffect(() => {
     if (submissionStatus !== 'sending') return;
-    const timer = setTimeout(() => setSubmissionStatus((status) => status === 'sending' ? 'uncertain' : status), 45_000);
+    const timer = setTimeout(() => {
+      postNavigationAccepted.current = true;
+      setSubmissionStatus((status) => status === 'sending' ? 'uncertain' : status);
+    }, 45_000);
     return () => clearTimeout(timer);
   }, [submissionStatus]);
   const [preparingImages, setPreparingImages] = useState(false);
@@ -361,8 +371,8 @@ export function OfficialSubmissionScreen() {
   const [guideVisible, setGuideVisible] = useState(false);
 
   useEffect(() => {
-    if (!isSimulated && !hasSavedCoordinate && !captureId) void locate();
-  }, [captureId, hasSavedCoordinate, isSimulated, locate]);
+    if (!isSimulated && !isImported && !hasSavedCoordinate && !captureId) void locate();
+  }, [captureId, hasSavedCoordinate, isImported, isSimulated, locate]);
 
   useEffect(() => {
     let active = true;
@@ -387,18 +397,20 @@ export function OfficialSubmissionScreen() {
       current: isPrecise ? coordinate : undefined,
       station: exactStationCoordinate,
       resumed: Boolean(captureId),
+      imported: isImported,
+      area: detail?.approximate ? detail.bounds : undefined,
     });
     return {
-      address: detail && !detail.approximate ? detail.address : undefined,
+      address: !isImported && detail && !detail.approximate ? detail.address : undefined,
       captureDate: localIsoDate(savedCaptureDate),
-      city: 'Paris',
+      city: isImported ? '' : 'Paris',
       device: Device.modelName ?? Device.deviceName ?? 'Smartphone',
       latitude: submissionCoordinate?.latitude,
       longitude: submissionCoordinate?.longitude,
-      postalCode: postalCodeFrom(detail?.address, detail?.arrondissement),
+      postalCode: isImported ? undefined : postalCodeFrom(detail?.address, detail?.arrondissement),
       identity,
     };
-  }, [captureId, coordinate, detail, identity, isPrecise, latitude, longitude, savedCaptureDate]);
+  }, [captureId, coordinate, detail, identity, isImported, isPrecise, latitude, longitude, savedCaptureDate]);
   const compactFields = !showAllFields && !validationMessage;
   useEffect(() => {
     if (shouldInjectOfficialScripts(currentPageUrl.current, OFFICIAL_SUBMISSION_FIXTURE_ENABLED)) {
@@ -406,7 +418,7 @@ export function OfficialSubmissionScreen() {
     }
   }, [compactFields]);
   const buildInjectedScript = useCallback(
-    (currentDocumentGeneration: number) => {
+    (currentDocumentGeneration: number, unresolvedAttempt = submissionStatus !== 'editing') => {
       const { current, reference } = LOCAL_FIXTURE_SERVER && isSimulated
         ? OFFICIAL_FIXTURE_UPLOAD_FILES : imagePreparation.files;
       const preparationId = LOCAL_FIXTURE_SERVER && isSimulated
@@ -419,9 +431,9 @@ export function OfficialSubmissionScreen() {
               String(currentDocumentGeneration),
             )
           : '';
-      return `${buildOfficialFormSessionScript()}\n${buildObservatoirePrefillScript(prefill)}\n${buildOfficialLocationScript(prefill)}\n${fileScript}\n${buildOfficialFormUsabilityScript()}\n${buildOfficialFormThemeScript()}\n${buildOfficialSubmissionLifecycleScript(String(currentDocumentGeneration))}`;
+      return `${buildOfficialFormSessionScript()}\n${buildObservatoirePrefillScript(prefill)}\n${buildOfficialLocationScript(prefill)}\n${fileScript}\n${buildOfficialFormUsabilityScript()}\n${buildOfficialFormThemeScript()}\n${buildOfficialSubmissionLifecycleScript(String(currentDocumentGeneration), unresolvedAttempt)}`;
     },
-    [fixturePreparationId, imagePreparation.files, imagePreparation.preparationId, isSimulated, prefill],
+    [fixturePreparationId, imagePreparation.files, imagePreparation.preparationId, isSimulated, prefill, submissionStatus],
   );
   const injectedScript = useMemo(
     () => buildInjectedScript(documentGeneration),
@@ -461,6 +473,23 @@ export function OfficialSubmissionScreen() {
     setLoading(true);
     setWebKey((key) => key + 1);
   };
+  const confirmRetry = () => Alert.alert(
+    'Éviter un doublon',
+    'Ne recommencez que si vous avez vérifié que l’Observatoire n’a pas reçu cette contribution.',
+    [{ text: 'Annuler', style: 'cancel' }, { text: 'J’ai vérifié : recommencer', onPress: async () => {
+      try {
+        if (captureId && !OFFICIAL_SUBMISSION_FIXTURE_ENABLED) await updateCaptureOfficialSubmission(captureId, undefined);
+        submissionAttempted.current = false;
+        submissionDocumentId.current = undefined;
+        postNavigationAccepted.current = false;
+        setPreviousAttempt(false);
+        setSubmissionStatus('editing');
+        retry();
+      } catch {
+        setValidationMessage('La tentative précédente n’a pas pu être mise à jour. Réessayez plus tard.');
+      }
+    } }],
+  );
 
   // Dépôt à blanc : un seul compte rendu par tentative (le submit et form.submit() se suivent).
   // Le bouton du site soumet tous les formulaires de la page : l'envoi de la contribution et un
@@ -493,6 +522,15 @@ export function OfficialSubmissionScreen() {
     }, 500);
   };
 
+  const startSubmission = (documentId: string) => {
+    if (submissionAttempted.current) return;
+    submissionAttempted.current = true;
+    submissionDocumentId.current = documentId;
+    setSubmissionStatus('sending');
+    setValidationMessage(undefined);
+    if (captureId && !OFFICIAL_SUBMISSION_FIXTURE_ENABLED) void updateCaptureOfficialSubmission(captureId, 'uncertain').catch(() => undefined);
+  };
+
   const onMessage = (event: WebViewMessageEvent) => {
     const pageKind = officialPageKind(currentPageUrl.current, OFFICIAL_SUBMISSION_FIXTURE_ENABLED);
     const receiptPage = pageKind === 'receipt' || pageKind === 'success';
@@ -512,10 +550,7 @@ export function OfficialSubmissionScreen() {
     }
     if (message.type === 'submission-started') {
       if (message.documentId !== String(documentGenerationRef.current)) return;
-      submissionAttempted.current = true;
-      setSubmissionStatus('sending');
-      setValidationMessage(undefined);
-      if (captureId) void updateCaptureOfficialSubmission(captureId, 'uncertain').catch(() => undefined);
+      startSubmission(message.documentId);
     }
     if (
       (message.type === 'files-ready' || message.type === 'files-error') &&
@@ -542,7 +577,7 @@ export function OfficialSubmissionScreen() {
     if (message.type === 'success') {
       if (!submissionAttempted.current && !OFFICIAL_SUBMISSION_FIXTURE_ENABLED) return;
       setSubmissionStatus('success');
-      if (captureId) {
+      if (captureId && !OFFICIAL_SUBMISSION_FIXTURE_ENABLED) {
         const contributionId = officialContributionId(currentPageUrl.current, OFFICIAL_SUBMISSION_FIXTURE_ENABLED);
         void (contributionId
           ? updateCaptureOfficialSubmission(captureId, 'confirmed', contributionId)
@@ -557,15 +592,19 @@ export function OfficialSubmissionScreen() {
       void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }
     if (message.type === 'form-error') {
-      submissionAttempted.current = false;
-      setSubmissionStatus('editing');
-      if (captureId) void updateCaptureOfficialSubmission(captureId, undefined).catch(() => undefined);
+      // Une réponse contenant le formulaire ne prouve pas l'absence de dépôt côté serveur.
+      if (submissionAttempted.current) postNavigationAccepted.current = true;
+      setSubmissionStatus(submissionAttempted.current ? 'uncertain' : 'editing');
       setValidationMessage(
         message.message || 'Le formulaire officiel signale un champ à vérifier.',
       );
     }
     if (message.type === 'contract-error') {
-      setFormError(message.message);
+      if (submissionAttempted.current) {
+        postNavigationAccepted.current = true;
+        setSubmissionStatus('uncertain');
+      }
+      else setFormError(message.message);
     }
   };
 
@@ -676,6 +715,15 @@ export function OfficialSubmissionScreen() {
     if (OFFICIAL_SUBMISSION_DRY_RUN && request.navigationType === 'formsubmit') return false;
     const allowed = isAllowedOfficialNavigation(request.url, OFFICIAL_SUBMISSION_FIXTURE_ENABLED)
       && (!['receipt', 'success'].includes(officialPageKind(request.url, OFFICIAL_SUBMISSION_FIXTURE_ENABLED)) || submissionAttempted.current);
+    if (allowed && request.navigationType === 'formsubmit'
+      && officialPageKind(request.url, OFFICIAL_SUBMISSION_FIXTURE_ENABLED) === 'form') {
+      const documentId = String(documentGenerationRef.current);
+      // submission-started précède le premier POST : celui-ci garde une seule autorisation,
+      // attachée au document d'origine, jamais au formulaire renvoyé après une erreur.
+      if (submissionAttempted.current && (submissionDocumentId.current !== documentId || postNavigationAccepted.current)) return false;
+      startSubmission(documentId);
+      postNavigationAccepted.current = true;
+    }
     if (!allowed && request.isTopFrame !== false) {
       // Une page hors du formulaire reste bloquée ici, jamais confiée à Safari : on le dit, et on
       // garde sa destination dans les journaux de développement pour pouvoir l'examiner.
@@ -872,11 +920,18 @@ export function OfficialSubmissionScreen() {
       {submissionStatus === 'sending' || (submissionStatus === 'uncertain' && !previousAttempt) ? (
         <View accessibilityRole="alert" style={styles.validationBanner}>
           {submissionStatus === 'sending' ? <ActivityIndicator color={Palette.parisBlue} /> : null}
-          <Text style={styles.validationText}>
-            {submissionStatus === 'sending'
-              ? 'Envoi en cours… Patientez sans appuyer à nouveau.'
-              : 'Confirmation non reçue. Votre photo a peut-être été déposée. Vérifiez auprès de l’Observatoire avant tout nouvel envoi.'}
-          </Text>
+          <View style={{ flex: 1, gap: Spacing.two }}>
+            <Text style={[styles.validationText, { flex: 0 }]}>
+              {submissionStatus === 'sending'
+                ? 'Envoi en cours… Patientez sans appuyer à nouveau.'
+                : 'Confirmation non reçue. Votre photo a peut-être été déposée. Vérifiez auprès de l’Observatoire avant tout nouvel envoi.'}
+            </Text>
+            {submissionStatus === 'uncertain' && !previousAttempt ? (
+              <Pressable accessibilityRole="button" onPress={confirmRetry}>
+                <Text style={styles.summaryActionText}>Recommencer après vérification</Text>
+              </Pressable>
+            ) : null}
+          </View>
         </View>
       ) : null}
       <View style={styles.webContainer}>
@@ -895,17 +950,7 @@ export function OfficialSubmissionScreen() {
                 router.back();
               } }],
             )}><Text style={styles.summaryActionText}>Elle est bien arrivée</Text></Pressable>
-            <Pressable accessibilityRole="button" onPress={() => Alert.alert(
-              'Éviter un doublon',
-              'Ne recommencez que si vous avez vérifié que l’Observatoire n’a pas reçu cette contribution.',
-              [{ text: 'Annuler', style: 'cancel' }, { text: 'J’ai vérifié : recommencer', onPress: () => {
-                submissionAttempted.current = false;
-                setPreviousAttempt(false);
-                setSubmissionStatus('editing');
-                if (captureId) void updateCaptureOfficialSubmission(captureId, undefined).catch(() => undefined);
-                retry();
-              } }],
-            )}><Text style={styles.summaryActionText}>Recommencer après vérification</Text></Pressable>
+            <Pressable accessibilityRole="button" onPress={confirmRetry}><Text style={styles.summaryActionText}>Recommencer après vérification</Text></Pressable>
           </View>
         ) : submissionStatus === 'success' ? (
           <View style={styles.successState}>
@@ -933,6 +978,7 @@ export function OfficialSubmissionScreen() {
           <>
             <WebView<object>
               key={webKey}
+              pointerEvents={submissionStatus === 'uncertain' ? 'none' : 'auto'}
               ref={webViewRef}
               source={webSource}
               // `originWhitelist` confie au système (Safari) toute origine non listée, avant même
@@ -945,6 +991,7 @@ export function OfficialSubmissionScreen() {
               sharedCookiesEnabled
               thirdPartyCookiesEnabled={false}
               onLoadStart={(event) => {
+                if (submissionAttempted.current) postNavigationAccepted.current = true;
                 documentGenerationRef.current += 1;
                 setDocumentGeneration(documentGenerationRef.current);
                 currentPageUrl.current = event.nativeEvent.url;
@@ -954,7 +1001,7 @@ export function OfficialSubmissionScreen() {
                 setPrefilledCount(0);
                 setAttachedFileCount(0);
               }}
-              injectedJavaScriptBeforeContentLoaded={OFFICIAL_SUBMISSION_DRY_RUN ? DRY_RUN_SCRIPT : undefined}
+              injectedJavaScriptBeforeContentLoaded={`${DRY_RUN_SCRIPT}\n${buildOfficialSubmissionLifecycleScript(String(documentGeneration), submissionStatus !== 'editing')}`}
               onLoadEnd={(event) => {
                 if (OFFICIAL_SUBMISSION_DRY_RUN) webViewRef.current?.injectJavaScript(DRY_RUN_SCRIPT);
                 currentPageUrl.current = event.nativeEvent.url;
@@ -968,8 +1015,9 @@ export function OfficialSubmissionScreen() {
                     OFFICIAL_SUBMISSION_FIXTURE_ENABLED,
                   )
                 ) {
+                  if (submissionAttempted.current) setSubmissionStatus('uncertain');
                   webViewRef.current?.injectJavaScript(
-                    buildInjectedScript(documentGenerationRef.current),
+                    buildInjectedScript(documentGenerationRef.current, submissionAttempted.current),
                   );
                   webViewRef.current?.injectJavaScript(buildOfficialFormCompactScript(compactFields));
                 }
@@ -981,6 +1029,7 @@ export function OfficialSubmissionScreen() {
               onError={() => {
                 setLoading(false);
                 if (submissionAttempted.current) {
+                  postNavigationAccepted.current = true;
                   setSubmissionStatus('uncertain');
                   return;
                 }
@@ -990,6 +1039,7 @@ export function OfficialSubmissionScreen() {
               }}
               onHttpError={(event) => {
                 if (submissionAttempted.current && event.nativeEvent.statusCode >= 400) {
+                  postNavigationAccepted.current = true;
                   setLoading(false);
                   setSubmissionStatus('uncertain');
                   return;

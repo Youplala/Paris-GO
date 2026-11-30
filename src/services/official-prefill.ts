@@ -125,7 +125,7 @@ export function buildObservatoirePrefillScript(payload: OfficialPrefill) {
         const current = String(control.value || '').trim();
         const owned = options.ownershipKey && ownedValues.get(control)?.[options.ownershipKey];
         const mayReplaceOwned = options.replaceOwned && owned === current;
-        if (current && !(options.zeroIsEmpty && Number(current) === 0) && !mayReplaceOwned) return false;
+        if (current && !(options.zeroIsEmpty && Number(current) === 0 && !ownedValues.has(control)) && !mayReplaceOwned) return false;
         const prototype = control.tagName === 'TEXTAREA'
           ? window.HTMLTextAreaElement.prototype
           : control.tagName === 'SELECT'
@@ -187,7 +187,7 @@ export function buildObservatoirePrefillScript(payload: OfficialPrefill) {
       };
       const fillCoordinate = (kind, value) => {
         if (!Number.isFinite(value)) return false;
-        return setValue(findCoordinate(kind), Number(value).toFixed(6), {
+        return setValue(findCoordinate(kind), String(value), {
           ownershipKey: kind,
           replaceOwned: true,
           zeroIsEmpty: true,
@@ -307,7 +307,7 @@ export function buildObservatoirePrefillScript(payload: OfficialPrefill) {
         const locatedAddress = street ? [number, street].filter(Boolean).join(' ') : undefined;
         if (fillByLabel(['titre de la fiche'], payload.address || locatedAddress)) fields.add('title');
         if (fillByLabel(['arrondissement', 'code postal'], payload.postalCode || document.querySelector('#input-postalCode')?.value)) fields.add('arrondissement');
-        if (fillExactByLabel(['ville'], payload.city)) fields.add('city');
+        if (fillExactByLabel(['ville'], payload.city || document.querySelector('#input-addressLocality')?.value)) fields.add('city');
         if (fillCaptureDate(payload.captureDate)) fields.add('captureDate');
         if (selectDevice()) fields.add('device');
         if (fillCoordinate('latitude', payload.latitude)) fields.add('latitude');

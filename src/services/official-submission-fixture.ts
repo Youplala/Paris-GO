@@ -153,6 +153,10 @@ export const OFFICIAL_SUBMISSION_FIXTURE_HTML = `
       <p id="selected">0/2 photo sélectionnée</p>
       <button id="fixture-submit" type="submit">Simuler l'envoi</button>
     </form>
+    <!-- Même piège que le site : checkAndSend sélectionne aussi ce formulaire caché. -->
+    <form name="login" action="/login" method="post" hidden>
+      <input name="_username" /><input name="_password" type="password" />
+    </form>
     <script>
       document.getElementById('fixture-form').addEventListener('submit', (event) => {
         event.preventDefault();

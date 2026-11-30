@@ -13,11 +13,21 @@ test('le viseur propose d’importer une photo, y compris sans caméra', async (
   // Une photo importée est autorisée pour le dépôt comme une prise, sans la position du téléphone.
   assert.match(source, /authorizeOfficialCapture\(id \?\? '', picked\.uri\)/);
   assert.match(source, /imported: '1'/);
+  // La position vient du GPS de la photo, jamais du téléphone au moment de l'import.
+  assert.match(source, /latitude: picked\.coordinate \? String\(picked\.coordinate\.latitude\) : ''/);
+  assert.doesNotMatch(source.slice(source.indexOf('const importFrom'), source.indexOf('const openImport')), /readGrantedCaptureLocation/);
 });
 
 test('une photo importée n’est pas recopiée dans Photos', async () => {
   const review = await read('src/screens/review/index.tsx');
   assert.match(review, /isSimulated \|\| isImported \|\| libraryAsked\.current/);
+  assert.match(review, /imported: isImported/);
+  for (const path of ['src/screens/fieldbook/index.tsx', 'src/screens/album/index.tsx']) {
+    assert.match(await read(path), /imported: capture\.imported \? '1' : '0'/);
+  }
+  const submission = await read('src/screens/official-submission/index.tsx');
+  assert.match(submission, /address: !isImported && detail/);
+  assert.match(submission, /!isSimulated && !isImported && !hasSavedCoordinate/);
 });
 
 test('aucun accès complet à la photothèque n’est demandé', async () => {
