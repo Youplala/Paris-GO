@@ -29,7 +29,9 @@ Avec votre autorisation, l’application utilise :
   de vue (GPS), pour préremplir la date et le point du formulaire de dépôt ; ces deux
   informations restent sur votre appareil tant que vous n’envoyez pas ce formulaire. Le GPS et
   la date sont conservés séparément dans la fiche locale ; la copie image gardée est ré-encodée
-  sans métadonnées. L’import ne demande pas d’autorisation de lecture générale de Photos et ne
+  en JPEG puis débarrassée des données EXIF, XMP, IPTC et des commentaires. Les profils de couleur
+  utiles à son affichage sont conservés. Si le système masque la position, Paris GO ne tente pas
+  de la retrouver dans la photothèque. L’import ne demande pas d’autorisation de lecture générale de Photos et ne
   crée pas de doublon dans Photos.
 
 Vos photos, leurs statuts de dépôt, vos balades et vos réglages sont conservés localement sur

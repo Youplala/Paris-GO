@@ -7,8 +7,6 @@ let mockOriginalBytes = new Uint8Array([1, 2, 3]);
 let mockOperations: string[] = [];
 let mockWrittenBytes: Uint8Array | undefined;
 
-import { exifDateToIso, importPhoto } from '@/services/photo-import';
-
 jest.mock('expo-image-picker', () => ({ launchImageLibraryAsync: jest.fn() }));
 jest.mock('expo-document-picker', () => ({ getDocumentAsync: jest.fn() }));
 jest.mock('expo-file-system', () => ({
