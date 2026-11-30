@@ -8,6 +8,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AnimatedSplash } from '@/components/animated-splash';
 import { PublicationNotifier } from '@/components/publication-notifier';
+import { PhotoImportNavigator } from '@/components/photo-import-navigator';
 import { useAppTheme } from '@/hooks/use-app-theme';
 import { StationsProvider } from '@/providers/stations-provider';
 import { OnboardingScreen } from '@/screens/onboarding';
@@ -71,6 +72,7 @@ export default function RootLayout() {
       <ThemeProvider value={navigationTheme}>
         <View style={{ flex: 1 }}>
           <StationsProvider>
+            {onboardingComplete && !showAnimatedSplash ? <PhotoImportNavigator /> : null}
             {onboardingComplete && !showAnimatedSplash ? <PublicationNotifier /> : null}
             {onboardingComplete === null ? (
               <View style={{ flex: 1, backgroundColor: theme.background }} />
