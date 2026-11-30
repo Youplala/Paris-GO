@@ -58,7 +58,11 @@ test('la confidentialité décrit le traitement local et le dépôt tiers manuel
   assert.match(privacy, /photothèque en ajout uniquement/);
   assert.match(privacy, /sélecteur privé du système transmet uniquement la photo sélectionnée/);
   assert.match(privacy, /La date et le GPS sont conservés séparément/);
-  assert.match(privacy, /copie image est réencodée sans métadonnées/);
+  assert.match(privacy, /si votre version de Paris GO propose l’import/);
+  assert.match(privacy, /JPEG, PNG et HEIC/);
+  assert.match(privacy, /masquez la localisation dans le sélecteur/);
+  assert.match(privacy, /EXIF, XMP, IPTC et des commentaires/);
+  assert.match(privacy, /sans notification push/);
   assert.match(privacy, /Photo refaite avec Paris GO/);
   assert.match(privacy, /confirmation de réception est distincte de la publication/);
   assert.match(privacy, /maps\/documentation\/android-sdk\/play-data-disclosure/);
