@@ -9,6 +9,14 @@ test('le Carnet utilise le GPS de la photo, jamais la position actuelle après d
   assert.equal(officialSubmissionCoordinate({ current, resumed: true }), undefined);
 });
 
+test('un import sans GPS demande un repère manuel, même si le téléphone ou l’archive ont un point', () => {
+  const current = { latitude: 48.85, longitude: 2.35 };
+  const station = { latitude: 48.8481, longitude: 2.3716 };
+  for (const resumed of [false, true]) {
+    assert.equal(officialSubmissionCoordinate({ imported: true, current, station, resumed, area: [2, 48, 3, 49] }), undefined);
+  }
+});
+
 test('le GPS remplit aussi le repère officiel ; une réinjection ne répète pas le géocodage', () => {
   const coordinate = { latitude: 48.856614, longitude: 2.352222 };
   const lat = { value: String(coordinate.latitude) };
@@ -54,4 +62,17 @@ test('une réponse tardive de géocodage ne valide pas un point déplacé entret
   lat.value = '48.86';
   callback();
   assert.equal(accepted, false);
+});
+
+test('photo sans position : le point exact de la reprise, sinon le téléphone s’il est dans le carré', () => {
+  const area = [2.34, 48.85, 2.36, 48.86];
+  const inside = { latitude: 48.855, longitude: 2.35 };
+  const outside = { latitude: 48.9, longitude: 2.4 };
+  const station = { latitude: 48.8481, longitude: 2.3716 };
+  assert.equal(officialSubmissionCoordinate({ current: inside, station, resumed: true, area }), station);
+  assert.equal(officialSubmissionCoordinate({ current: inside, resumed: true, area }), inside);
+  assert.equal(officialSubmissionCoordinate({ current: outside, resumed: true, area }), undefined);
+  // La position gardée avec la photo (viseur ou GPS de la photo) gagne toujours.
+  const saved = { latitude: 48.851, longitude: 2.351 };
+  assert.equal(officialSubmissionCoordinate({ saved, current: inside, station, resumed: true, area }), saved);
 });

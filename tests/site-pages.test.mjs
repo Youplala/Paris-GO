@@ -24,7 +24,9 @@ test('publie toutes les pages requises par la fiche App Store', () => {
     assert.match(html, /<html lang="fr">/);
     assert.match(html, /<meta name="viewport"/);
     assert.match(html, /<title>[^<]+<\/title>/);
-    assert.match(html, new RegExp(`https://youplala\\.github\\.io/reprise${route.replaceAll('/', '\\/')}`));
+    // Le candidat mobile réconcilie la seule politique ; les autres pages relèvent de la PR site.
+    const base = route === '/confidentialite/' ? 'Paris-GO' : 'reprise';
+    assert.match(html, new RegExp(`https://youplala\\.github\\.io/${base}${route.replaceAll('/', '\\/')}`));
   }
 });
 
@@ -49,7 +51,9 @@ test('la confidentialité décrit le traitement local et le dépôt tiers manuel
   const privacy = read('site/confidentialite/index.html');
   assert.match(privacy, /sans compte/);
   assert.match(privacy, /photothèque en ajout uniquement/);
-  assert.match(privacy, /Le commentaire public reste vide/);
+  assert.match(privacy, /Le commentaire reste libre/);
+  assert.match(privacy, /Photo refaite avec Paris GO/);
+  assert.match(privacy, /ajoutée lors de l’envoi/);
   assert.match(privacy, /Aucun dépôt n’est automatique/);
   assert.match(privacy, /transmises directement à l’Observatoire/);
   assert.match(privacy, /OpenStreetMap/);

@@ -5,6 +5,7 @@ import { SymbolView } from '@/components/symbol';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,6 +15,7 @@ import {
 } from 'react-native';
 
 import Animated, { FadeIn } from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { BeforeAfterSlider } from '@/components/before-after-slider';
 import { CaptureCelebration } from '@/components/capture-celebration';
@@ -21,6 +23,7 @@ import { IconButton } from '@/components/ui/icon-button';
 import { PrimaryButton } from '@/components/primary-button';
 import { PUBLICATION_TONES, PublicationStatusPill } from '@/components/publication-status-pill';
 import { SIMULATED_CAMERA_IMAGE } from '@/constants/demo';
+import { CONTRIBUTION_LOCATION_NOTICE } from '@/constants/legal';
 import { Fonts, Kicker, Palette, Radius, Spacing, Typography } from '@/constants/theme';
 import { useBhvpImages } from '@/hooks/use-bhvp-images';
 import { useStationDetail } from '@/hooks/use-station-detail';
@@ -63,6 +66,8 @@ export function ReviewScreen() {
     currentSaved,
     currentPreparation,
     referencePreparation,
+    imported,
+    takenAt,
   } = useLocalSearchParams<{
     id: string;
     frame?: string;
@@ -78,7 +83,11 @@ export function ReviewScreen() {
     currentSaved?: string;
     currentPreparation?: string;
     referencePreparation?: string;
+    /** '1' : photo importée (photothèque, fichiers) plutôt que prise dans le viseur. */
+    imported?: string;
+    takenAt?: string;
   }>();
+  const isImported = imported === '1';
   const { detail } = useStationDetail(id);
   const [saved, setSaved] = useState(resumed === '1');
   const [inLibrary, setInLibrary] = useState(currentSaved === '1');
@@ -98,6 +107,7 @@ export function ReviewScreen() {
   const { findDetail } = useStations();
   const placeName = usePlaceName();
   const comparisonShare = useComparisonShare();
+  const insets = useSafeAreaInsets();
   // Relu à chaque retour sur la fiche : le formulaire officiel peut avoir changé le statut entre-temps.
   useFocusEffect(
     useCallback(() => {
@@ -170,11 +180,13 @@ export function ReviewScreen() {
         frameIndex,
         imageUri: uri || undefined,
         simulated: isSimulated,
+        imported: isImported,
 
         coordinate: captureLocation
           ? { latitude: captureLocation.latitude, longitude: captureLocation.longitude }
           : undefined,
         locationPrecision: captureLocation?.precision,
+        takenAt: takenAt || undefined,
       }, { library: false });
       setFreshCapture(capture);
       setInLibrary(savedToLibrary);
@@ -201,6 +213,7 @@ export function ReviewScreen() {
         referenceUri: referenceUriOf(referenceImage) ?? '',
         uri: captureUri,
         simulated: isSimulated ? '1' : '0',
+        imported: isImported ? '1' : '0',
         currentSaved: saved && inLibrary ? '1' : '0',
         currentPreparation: currentPreparation ?? '',
         referencePreparation: referencePreparation ?? '',
@@ -229,7 +242,7 @@ export function ReviewScreen() {
         before: referenceImage,
         after: { uri: imageUri },
         beforeYear,
-        afterYear: (savedCapture?.createdAt ?? new Date().toISOString()).slice(0, 4),
+        afterYear: captureYear,
         beforeCredit: archiveCredit(beforeYear, archiveAuthor),
         afterCredit: 'Ma reprise · Paris GO',
         message,
@@ -253,7 +266,9 @@ export function ReviewScreen() {
   const archiveAuthor = archiveMetadata?.author && !/non identifi/i.test(archiveMetadata.author)
     ? formatContributorName(archiveMetadata.author)
     : undefined;
-  const yearsApart = 2026 - (detail?.year ?? 1970);
+  // L'année de la photo : celle de sa prise pour une photo importée, sinon celle d'aujourd'hui.
+  const captureYear = Number(((savedCapture ?? freshCapture)?.createdAt ?? takenAt ?? '').slice(0, 4)) || new Date().getFullYear();
+  const yearsApart = captureYear - (detail?.year ?? 1970);
   // La fête n'a lieu qu'une fois, juste après la prise de vue ; jamais en rouvrant Mes photos.
   const celebrate = resumed !== '1' && !celebrationDone;
 
@@ -276,12 +291,13 @@ export function ReviewScreen() {
   // Puis la copie facultative dans Photos, une fois l'animation terminée.
   const libraryAsked = useRef(false);
   useEffect(() => {
-    if (celebrate || !freshCapture || isSimulated || libraryAsked.current) return;
+    // Une photo importée vient déjà de la photothèque ou des fichiers : pas de doublon dans Photos.
+    if (celebrate || !freshCapture || isSimulated || isImported || libraryAsked.current) return;
     libraryAsked.current = true;
     void addCaptureToLibrary(freshCapture)
       .then(({ savedToLibrary }) => setInLibrary(savedToLibrary))
       .catch(() => undefined);
-  }, [celebrate, freshCapture, isSimulated]);
+  }, [celebrate, freshCapture, isSimulated, isImported]);
 
   // « Refaire » remplace la prise : sans cela, chaque essai laisserait un doublon dans Mes photos.
   const retake = () => {
@@ -310,7 +326,7 @@ export function ReviewScreen() {
               before={referenceImage}
               after={currentImage}
               beforeLabel={String(detail?.year ?? 1970)}
-              afterLabel={isSimulated ? 'DÉMO' : '2026'}
+              afterLabel={isSimulated ? 'DÉMO' : String(captureYear)}
               borderRadius={0}
               height={Math.round(windowHeight * 0.52)}
               labelsPosition="bottom"
@@ -319,7 +335,8 @@ export function ReviewScreen() {
           ) : (
             <View style={[styles.comparisonPlaceholder, { height: Math.round(windowHeight * 0.52) }]} />
           )}
-          <View pointerEvents="box-none" style={styles.overlay}>
+          {/* Sous Android, l'écran va jusqu'en haut : les boutons descendent sous la barre d'état. */}
+          <View pointerEvents="box-none" style={[styles.overlay, Platform.OS === 'android' && { top: insets.top + Spacing.two }]}>
             <IconButton icon="xmark" variant="media" accessibilityLabel="Fermer" onPress={() => router.back()} />
             <IconButton icon="square.and.arrow.up" variant="media" accessibilityLabel="Partager" onPress={() => void share()} />
           </View>
@@ -352,16 +369,19 @@ export function ReviewScreen() {
           />
 
           {publicationStatus && publicationStatus !== 'draft' ? (
-            <PublicationStatusCard
-              status={publicationStatus}
-              trackable={Boolean(savedCapture?.officialSubmissionId)}
-              onOpenPublic={() => {
-                if (savedCapture?.officialSubmissionId) {
-                  router.push({ pathname: '/station/[id]', params: { id: savedCapture.officialSubmissionId } });
-                }
-              }}
-              onVerify={openObservatoire}
-            />
+            <View style={styles.contribute}>
+              {publicationStatus === 'uncertain' ? <Text style={styles.help}>{CONTRIBUTION_LOCATION_NOTICE}</Text> : null}
+              <PublicationStatusCard
+                status={publicationStatus}
+                trackable={Boolean(savedCapture?.officialSubmissionId)}
+                onOpenPublic={() => {
+                  if (savedCapture?.officialSubmissionId) {
+                    router.push({ pathname: '/station/[id]', params: { id: savedCapture.officialSubmissionId } });
+                  }
+                }}
+                onVerify={openObservatoire}
+              />
+            </View>
           ) : (
             // La contribution vient ensuite : facultative, mais c'est l'action de l'écran.
             <View style={styles.contribute}>
@@ -372,7 +392,7 @@ export function ReviewScreen() {
                 disabled={!saved}
                 onPress={openObservatoire}
               />
-              <Text style={styles.help}>Facultatif : vous vérifiez puis envoyez vous-même.</Text>
+              <Text style={styles.help}>{CONTRIBUTION_LOCATION_NOTICE}</Text>
             </View>
           )}
 
@@ -395,7 +415,7 @@ export function ReviewScreen() {
               onPress={retake}
               style={({ pressed }) => [styles.secondaryAction, pressed && styles.pressed]}>
               <SymbolView name="camera.rotate" size={17} tintColor={Palette.parisBlue} />
-              <Text style={styles.retakeText}>Refaire la photo</Text>
+              <Text style={styles.retakeText}>{isImported ? 'Choisir une autre photo' : 'Refaire la photo'}</Text>
             </Pressable>
           </View>
         </View>
@@ -405,7 +425,7 @@ export function ReviewScreen() {
           before={referenceImage}
           after={currentImage}
           fromYear={detail?.year ?? 1970}
-          toYear={2026}
+          toYear={captureYear}
           place={placeTitle}
           onDone={() => setCelebrationDone(true)}
         />

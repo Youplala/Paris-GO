@@ -1,97 +1,165 @@
-# Réponse à App Review — Guideline 2.1 (Information Needed), build 1.0.0 (12)
+# Réponse App Review — modèle pour le prochain candidat
 
-Texte à coller dans App Store Connect → Messages App Review (« Répondre »), en joignant la vidéo
-(`.mp4`) produite avec [SCRIPT-ENREGISTREMENT.md](SCRIPT-ENREGISTREMENT.md). La partie 1 est
-couverte par la pièce jointe ; les parties 2 à 7 sont ci-dessous, en anglais.
+À compléter après recette du **binaire exact**, puis à relire avant toute saisie dans App Store
+Connect. Tous les `[CHAMPS]` sont en attente. Ne pas annoncer une vidéo jointe, un appareil testé,
+une distribution ou une autorisation sans preuve. Voir [README.md](README.md) et
+[SCRIPT-ENREGISTREMENT.md](SCRIPT-ENREGISTREMENT.md).
 
-Avant d'envoyer, remplacer les crochets `[…]` : version iOS réellement utilisée pour la vidéo,
-et retirer la phrase sur les confirmations écrites si les mails CAUE / BHVP n'ont pas encore reçu
-de réponse (voir [MAIL-CAUE.md](MAIL-CAUE.md) et [MAIL-BHVP.md](MAIL-BHVP.md)).
+Le dernier état EAS fourni, 1.0.0 (17), commit 286795b du 27 novembre 2026, n’est pas la preuve du
+candidat à soumettre ni de sa disponibilité dans le groupe `caue`. Les versions ci-dessous doivent
+être celles du candidat effectivement retenu. Si #29 ajoute l’analyse d’audience avant l’App Store,
+mettre à jour ce modèle et la politique publique.
 
 ---
 
 Hello,
 
-Thank you for your review. Please find below the requested information for Paris GO. We have also uploaded a new build, 1.0.0 (11), which fixes an issue found while preparing the recording: on a device where camera access had not been granted yet, the viewfinder showed a still image instead of asking for camera permission. The viewfinder now asks for camera access up front and shows the live camera only. Please review build 11.
+Please find below the information for Paris GO **[VERSION] ([BUILD])**, commit **[SHA]**.
+Candidate availability in App Store Connect: **[VERIFIED STATUS AND DATE]**.
 
 **1. Screen recording**
 
-Attached: a screen recording made on a physical iPhone 13 Pro running iOS [26.x.x], starting from the app launch and walking through the core flow: onboarding, location permission prompt, home ("nearby" historic viewpoints), station detail (1970 archive photograph, credits, before/after comparison), map with the 1970 grid, "Communauté" tab (published comparisons and contributors, including the "Report this photo" mechanism), the camera viewfinder with the historic photograph overlaid (camera permission prompt, and the motion permission prompt when iOS shows it), capture and review, saving the photo to the Photos library (add-only permission), and the "Dépôt officiel" screen that opens the official third-party contribution form in a WebView. The recording deliberately stops before the form is sent, because that would publish a test contribution on a real public campaign run by a public institution (see point 4).
-
-The app has no account registration, login or account deletion (no accounts at all), no paid content, subscriptions or purchases, and no App Tracking Transparency prompt (nothing is tracked). Users do not create content inside the app: photos stay on the device unless the user sends them through the third-party form described below.
+Recording: **[ACTUAL FILE / ATTACHMENT STATUS]**, made on **[PHYSICAL IPHONE MODEL]**, running
+**[EXACT IOS VERSION]**, on **[DATE]**, using the candidate identified above. It shows **[ACTUAL
+RECORDED FLOW AND PERMISSION PROMPTS]**. No real contribution was submitted during preparation.
+Any fixture or dry-run footage must be identified as such and does not establish live submission.
 
 **2. Devices and operating systems tested**
 
-- iPhone 13 Pro (iPhone14,2), iOS [26.x.x] — physical device, App Store build 1.0.0 (12) installed through TestFlight; also used for the recording.
-- [Add any other physical devices / iOS versions you or your TestFlight testers actually used, e.g. "iPhone 15, iOS 26.5" — remove this line otherwise.]
-- Build environment: macOS 26.6.2, Xcode 26.6 (17F113), Expo SDK 57 / React Native 0.86, built with EAS Build.
+- Physical iPhone: **[MODEL, IOS, BUILD, DATE, OBSERVED RESULTS / REMAINING LIMITS]**.
+- Other physical devices: **[ONLY IF ACTUALLY TESTED; OTHERWISE REMOVE THIS LINE]**.
+- Simulator checks, separately: **[MODEL, OS, BUILD, DATE, RESULTS; OR PENDING]**.
+- Build environment and native libraries: **[ACTUAL XCODE / BUILD PROFILE / EXPO / REACT NATIVE
+  VERSIONS, CAMERA, PHOTOS/PICKER, SHARING, WEBVIEW AND MAP LIBRARIES IN THIS BINARY]**.
 
-**3. What the app does, for whom**
+**3. Purpose and audience**
 
-Paris GO is a free, ad-free, open-source (MIT) utility for rephotography in Paris.
+Paris GO is a free, ad-free, independent rephotography app for people interested in Paris,
+photography and urban heritage. It helps users find viewpoints from the 1970 photo collection
+held by the Bibliothèque historique de la Ville de Paris (BHVP), overlay a reference photograph
+on the camera, keep their own photographs in “Mes photos”, compare and share before/after images,
+and voluntarily contribute to the Observatoire photo participatif des paysages parisiens run by
+the CAUE de Paris. The code is open source (MIT); photographs retain their own rights.
 
-In 1970 the FNAC and the City of Paris organised an amateur photo contest: Paris was divided into 1,755 squares of 250 m and about 2,800 photographers produced tens of thousands of photographs, now held by the Bibliothèque historique de la Ville de Paris (BHVP). In 2026 the CAUE de Paris (a public-interest architecture and landscape council) runs a public participatory campaign, the "Observatoire photo participatif des paysages parisiens" (observatoire-photo.paris), inviting anyone to retake those views.
+There is no account, purchase or subscription. Age rating: **[ACTUAL CONSOLE SETTING]**.
+Analytics status for this binary: **[VERIFY; THE CURRENT SOURCE HAS NO ANALYTICS SDK]**.
 
-Problem solved: finding the exact viewpoint of a 1970 photograph and reproducing its framing is hard to do with a phone browser and a printed picture. Paris GO (a) shows the historic photographs around the user on a map, (b) overlays the archive photograph on the live camera with adjustable opacity and tilt guides so the user can match the framing, (c) saves the resulting photo to the user's Photos library, and (d) pre-fills the public, official contribution form of the Observatoire so the user can submit their photo themselves.
+**4. Setup and access**
 
-Target audience: adults and teenagers interested in Paris, photography, urban history and heritage; participants of the Observatoire campaign. Age rating 4+. No user accounts, no advertising, no analytics SDK, no in-app purchases.
+No app login is required. Public data are bundled and refreshed from a public GitHub snapshot,
+with local fallback. Remote photographs, map backgrounds and the official form require network
+access; the app does not promise a fully offline map or image collection. Content concerns Paris,
+but browsing can be tested elsewhere.
 
-**4. Setup and access instructions**
+- Explore nearby viewpoints or browse without location; location is requested from the relevant
+  user action. Open a viewpoint for the reference photograph, credits and available comparisons.
+- Map: browse the 1970 grid and markers. Community: browse published photographs and credits.
+  “Signaler cette photo” prepares a report e-mail or offers text to copy; the user sends it.
+- Camera: open “Refaire cette photo”, grant camera access if requested, adjust the reference
+  overlay and take a photograph. The review automatically stores it privately in “Mes photos”.
+  After the animation, the app attempts an optional copy to Photos using add-only access and may
+  request that permission. Refusing it does not remove the private copy. “Plus tard” leaves it
+  available in Mes photos.
+- Import: choose one existing photo through the private system Photos picker or Files picker.
+  There is no general Photos-library read request. The app reads its available capture date and
+  GPS, then stores a JPEG without EXIF, XMP, IPTC or comments, retaining colour profiles.
+  An OS-masked location is not retrieved elsewhere. The date/GPS are kept separately in the
+  local photo record to prepare the contribution point. Imported photos are not copied back into
+  Photos. A missing GPS is not replaced with an invented precise capture location.
+- Sharing: the system share sheet receives a before/after card with credits, a message and the
+  public site link; the receiving app decides which items it retains. Sharing remains voluntary.
+- Official form: “Contribuer à l’Observatoire” loads
+  https://observatoire-photo.paris/elements/add in a WebView. It prepares date, place, coordinates,
+  device information and two image files, reference first and current photo second.
+  Opening the form makes the available photo coordinates
+  available to the official form and its geocoder to prepare the address, before final submission.
+  A notice beside the contribution action explains this beforehand. Identity is
+  prefilled only if the user chose to remember contributor information locally; it can be
+  forgotten. Consent boxes and the final send action remain manual. The comment is editable;
+  an on-screen notice explains that “Photo refaite avec Paris GO.” is appended at user-triggered
+  submission unless Paris GO is already mentioned. Please do not send a fictitious contribution
+  to this live campaign. If the site fails to load, the app shows an error state.
+- A receipt confirms reception, not publication. Moderation may take several days. Mes photos
+  follows publication by matching the receipt identifier against the refreshed public snapshot,
+  without matching identity or GPS. An uncertain deposit is marked for checking and is not
+  automatically resent. Publication alerts are shown inside the app, without push notifications.
 
-No login, credentials or sample files are needed. An internet connection is required to load the 1970 photographs (they are streamed from the BHVP's public viewer, not bundled) and to open the official form; the map, grid and published comparisons work offline from an embedded data snapshot.
+**5. External services and native libraries**
 
-Everything can be tested from anywhere; only a real rephotography requires being physically at the Paris viewpoint.
-
-- Onboarding: swipe through the intro pages. On the last page, "Voir autour de moi" triggers the location prompt; "Explorer sans localisation" skips it. Without location, the home screen falls back to Paris.
-- Home ("Accueil"): list of nearby historic viewpoints. Tap a card to open the station detail (1970 photograph, author, BHVP credits, and, when a retake has already been published, a before/after slider).
-- Map ("Carte"): the 1970 grid over Paris, filters, and markers for stations; tap a marker to open a station. The "Couverture" screen shows campaign progress.
-- Communauté: published comparisons and contributors. On a published comparison, "Signaler cette photo" prepares an e-mail to the campaign team (observatoire-photo@caue75.fr); if no mail app is configured, the app shows the address, subject and link to copy instead. This is the reporting mechanism for third-party content; nothing is sent without the user's own action.
-- Camera: from any station, "Refaire cette photo" opens the viewfinder (camera permission; iOS may also show the motion permission used for the tilt guides). The historic photograph is overlaid; the slider changes its opacity. Take a photo → review screen → "Enregistrer ma photo" asks for add-only Photos access and saves the picture to the user's library.
-- Official submission: "Préparer le dépôt officiel" shows a short guide, then loads https://observatoire-photo.paris/elements/add in a WebView and pre-fills public fields (date, place, coordinates, device model) and prepares the two image files. The app never fills identity fields, never ticks consent boxes and never submits. Please do not press the form's final send button: it would publish a test contribution on a live public campaign. Note that this third-party site has had availability incidents; if it is unreachable the app shows an explicit error state and the rest of the app keeps working.
-
-**5. External services, tools and platforms**
-
-- Apple MapKit (via react-native-maps) for the main map on iOS.
-- OpenStreetMap tiles (tile.openstreetmap.org) for some detail maps.
-- GitHub (raw.githubusercontent.com) to refresh the embedded public-data snapshot at launch, with fallback to the bundled copy.
-- Bibliothèque historique de la Ville de Paris public viewer (bibliotheques-specialisees.paris.fr) to display the 1970 photographs from their ARK permalinks.
-- WordPress.com image proxy (i0.wp.com, Automattic) to resize some remote images.
-- observatoire-photo.paris (CAUE de Paris) loaded in a WebView only on the "Dépôt officiel" screen; its public API is used only by an offline script that generates the data snapshot, never by the app at runtime.
-- No authentication provider, no payment processor, no AI service, no analytics or advertising SDK, no push notifications. The developer runs no server and receives no user data.
+- MapKit via react-native-maps for the main iOS map; Google Maps SDK for the Android map.
+  Android requires its restricted map key and separate device validation; Google’s SDK processes
+  technical service data described in the privacy policy. OpenStreetMap supplies some map tiles.
+- GitHub raw supplies the public snapshot. The app never queries the upstream Observatoire API
+  at runtime; an offline ingestion script produces the filtered public snapshot.
+- BHVP public viewer supplies archive images on demand, with credits and source permalinks.
+- Automattic / i0.wp.com distributes Observatoire images.
+- observatoire-photo.paris hosts the user-controlled official WebView form. Navigation and
+  attachment authorization are restricted; the app does not submit on the user’s behalf.
+- At voluntary form opening, its geocoder receives the available coordinates to prepare the
+  address. The public form bundle uses Nominatim and may query geo.api.gouv.fr/communes for
+  postal information. This was established by reading public code, without sending personal
+  coordinates or claiming a physical-device network trace. Creating the contribution and
+  uploading its photos through the form still require the user’s final validation.
+- Native dependencies include Expo camera, location, image/document picker, image manipulation,
+  file storage and add-only media library, react-native-share, react-native-view-shot and
+  react-native-webview. Verify versions and permission declarations in the actual binary.
+- The developer runs no user-account or photo-upload backend. No advertising or push service.
+  Analytics for the submitted binary: **[CONFIRMED STATE, CONSISTENT WITH PRIVACY DECLARATIONS]**.
 
 **6. Regional differences**
 
-None. The app behaves identically in every region. The content is inherently about Paris, France, and the interface is in French only.
+The interface is French and the geographic content is Paris. Distribution territories and any
+differences for the submitted binary: **[VERIFY IN THE CONSOLE AND CANDIDATE]**.
 
-**7. Regulated industry / third-party material**
+**7. Third-party material**
 
-The app does not operate in a regulated industry. Third-party material is used as follows:
+- Public Observatoire stations, published retakes and contributor names are displayed with
+  attribution and source links. No upstream contact data are included in the public snapshot.
+- The 1970 grid is based on the CAUE public GeoJSON export. Archive photographs are loaded from
+  BHVP source permalinks, with photographer and collection credits; the collection is not bundled.
+- The app prepares a reference-image copy for the official form, and can export/share credited
+  before/after cards and albums. These uses must be included in the rights evidence below.
+- Some descriptive archive metadata come from paris-1970, which normalises BHVP catalogue records.
+  OpenStreetMap attribution is retained.
+- Written rights evidence: **[CAUE / BHVP / OTHER RELEVANT HOLDER, DATE, ACTUAL AUTHORIZED USES,
+  DOCUMENT REFERENCE, OR EXPLICITLY PENDING]**. A draft request or partnership discussion does
+  not establish authorization. Do not state that requests were sent or permissions received
+  without supporting records.
 
-- Observatoire photo participatif data (stations, published retakes, contributor names): information already published on the campaign's public website and API by the CAUE de Paris. The app displays it with the attribution required by article 10.3 of the campaign rules and links back to the source; it does not claim any redistribution right and never sends contributions itself.
-- 1970 contest grid: official GeoJSON export published by the CAUE de Paris.
-- 1970 photographs: held by the BHVP. They are not copied into the app or its repository; they are loaded on demand from the library's own public viewer via their permalinks and displayed with the photographer's name, the institution and the collection name. The app links back to the source.
-- Descriptive metadata (authors, places) for some 1970 records: from the open-source project paris-1970 (framagit.org/dohseven/paris-1970), which normalises the BHVP catalogue records.
-- OpenStreetMap data: ODbL, attributed.
-
-Paris GO is an independent project and is presented as such in the app and on its website (https://youplala.github.io/reprise/sources/). [We have asked the CAUE de Paris and the BHVP for written confirmation of these uses and can forward their replies on request.]
-
-Support: https://youplala.github.io/reprise/support/ — Privacy policy: https://youplala.github.io/reprise/confidentialite/ — Source code: https://github.com/Youplala/reprise
+Paris GO is independent and does not claim institutional endorsement.
+Sources: https://youplala.github.io/Paris-GO/sources/
+Support: https://youplala.github.io/Paris-GO/support/
+Privacy: https://youplala.github.io/Paris-GO/confidentialite/
+Source code: https://github.com/Youplala/reprise
 
 Best regards,
 Élie Brosset
 
 ---
 
-## Version courte pour le champ « Notes » (App Review Information), à conserver pour les prochaines soumissions
+## Notes courtes — compléter et vérifier avant saisie
 
-No account, login, purchase, subscription or tracking. Free, ad-free, open-source rephotography app for the 1970 "C'était Paris en 1970" photo contest and the 2026 public campaign of the Observatoire photo participatif des paysages parisiens (CAUE de Paris).
+Candidate **[VERSION / BUILD / SHA]**; tested on **[PHYSICAL DEVICE / IOS / DATE]**;
+recording **[FILE / ATTACHMENT STATUS]**. No account, purchase or subscription.
 
-Testing from anywhere: swipe the onboarding, tap "Voir autour de moi" (location prompt) or "Explorer sans localisation". Home lists historic viewpoints (falls back to Paris without location). Map tab shows the 1970 grid and stations. Communauté tab shows published before/after comparisons; "Signaler cette photo" prepares a report e-mail to the campaign team. From any station, "Refaire cette photo" opens the camera with the 1970 photograph overlaid (camera prompt, plus motion prompt when iOS shows it); take a photo, then "Enregistrer ma photo" saves it with add-only Photos access.
+Browse viewpoints, map and community; open “Refaire cette photo” for the camera overlay.
+Review automatically keeps the photo in Mes photos, then attempts an optional add-only Photos
+copy after the animation. Import uses the private Photos/Files picker, without general Photos
+access or another library copy; capture date/GPS are stored separately from the re-encoded image.
+The JPEG has no EXIF/XMP/IPTC/comments, retains colour profiles and does not restore OS-masked GPS.
+Sharing is voluntary and includes credits and https://youplala.github.io/Paris-GO/.
 
-"Préparer le dépôt officiel" loads the official third-party form https://observatoire-photo.paris/elements/add in a WebView and pre-fills public fields only; the app never fills identity, never ticks consents, never submits. Please do not press the site's send button (live public campaign). If that third-party site is temporarily unreachable, the app shows an explicit error and everything else keeps working.
+“Contribuer à l’Observatoire” opens https://observatoire-photo.paris/elements/add. It prepares
+public fields and two files; identity is prefilled only after local memorisation was chosen.
+Before opening it, a notice explains that the form and its geocoder receive available photo
+coordinates at opening to prepare the address. Nominatim and potentially geo.api.gouv.fr/communes
+are used by the public form client, as observed in its source without sending personal GPS.
+The user handles consent and send. A notice explains the comment signature “Photo refaite avec
+Paris GO.” at submission. Do not submit a fictitious contribution. Reception does not establish
+publication; moderation can take days, and uncertain deposits are not automatically resent.
 
-External services: Apple MapKit, OpenStreetMap tiles, GitHub raw (data snapshot), BHVP public viewer (1970 photos via permalinks, not bundled), WordPress.com image proxy, observatoire-photo.paris (WebView). No analytics, no server operated by the developer.
-
-Third-party material: public Observatoire data displayed with attribution and links to the source; 1970 photographs streamed from the BHVP viewer with credits, not bundled; grid published by CAUE de Paris. Independent project, credits at https://youplala.github.io/reprise/sources/.
-
-Contact: eliebrosset@gmail.com
+External services: MapKit (iOS), Google Maps (Android), OpenStreetMap tiles, GitHub raw snapshot,
+BHVP public viewer, i0.wp.com and official WebView form. No user-data backend operated by the
+developer. Analytics status **[VERIFY AGAINST THIS BINARY AND #29]**.
+Rights evidence **[ACTUAL DOCUMENTS / STATUS]**; credits and privacy at
+https://youplala.github.io/Paris-GO/sources/ and https://youplala.github.io/Paris-GO/confidentialite/.

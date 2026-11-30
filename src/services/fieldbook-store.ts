@@ -17,6 +17,8 @@ export type SavedCapture = {
   /** Identifiant de la copie facultative dans Photos. */
   assetId?: string;
   simulated: boolean;
+  /** Origine conservée : un import sans GPS doit être localisé manuellement. */
+  imported?: boolean;
   roll?: number;
   pitch?: number;
   coordinate?: { latitude: number; longitude: number };
@@ -35,7 +37,17 @@ export type NewCapture = Omit<
   'schemaVersion' | 'id' | 'createdAt' | 'assetId' | 'preparation'
 > & {
   preparation?: CapturePreparation;
+  /** Photo importée : sa date de prise (métadonnées), qui devient `createdAt`. */
+  takenAt?: string;
 };
+
+/** La date retenue pour une photo : celle de la prise si elle est plausible, sinon l'enregistrement. */
+export function captureDate(takenAt: string | undefined, savedAt: Date): Date {
+  const taken = takenAt ? new Date(takenAt) : undefined;
+  if (!taken || Number.isNaN(taken.getTime())) return savedAt;
+  if (taken.getTime() > savedAt.getTime() || taken.getFullYear() < 1990) return savedAt;
+  return taken;
+}
 
 type StorageAdapter = {
   getItem: (key: string) => Promise<string | null>;
@@ -97,6 +109,7 @@ function normalize(raw: unknown): SavedCapture | undefined {
     imageUri: typeof capture.imageUri === 'string' && capture.imageUri ? capture.imageUri : undefined,
     assetId: typeof capture.assetId === 'string' ? capture.assetId : undefined,
     simulated: capture.simulated === true,
+    imported: capture.imported === true,
     roll: isFiniteNumber(capture.roll) ? capture.roll : undefined,
     pitch: isFiniteNumber(capture.pitch) ? capture.pitch : undefined,
     coordinate:
@@ -134,11 +147,19 @@ function decode(value: string | null): unknown[] {
 }
 
 export function createFieldbookStore({ storage, files, now = () => new Date() }: StoreDependencies) {
-  let updateQueue: Promise<unknown> = Promise.resolve();
+  // Toutes les opérations peuvent écrire : même list migre ou nettoie des entrées.
+  // Les opérations publiques prennent la file une seule fois ; les helpers internes n'y
+  // rentrent jamais, y compris pendant une copie, un nettoyage ou un rollback de suppression.
+  let mutationQueue: Promise<unknown> = Promise.resolve();
+  const serialize = <T>(operation: () => Promise<T>): Promise<T> => {
+    const result = mutationQueue.then(operation);
+    mutationQueue = result.catch(() => undefined);
+    return result;
+  };
   const write = (captures: SavedCapture[]) =>
     storage.setItem(FIELD_BOOK_KEY, JSON.stringify(captures));
 
-  const list = async (): Promise<SavedCapture[]> => {
+  const readAndRepair = async (): Promise<SavedCapture[]> => {
     const raw = decode(await storage.getItem(FIELD_BOOK_KEY));
     const captures: SavedCapture[] = [];
     let changed = false;
@@ -188,10 +209,16 @@ export function createFieldbookStore({ storage, files, now = () => new Date() }:
     return sorted;
   };
 
-  const save = async (input: NewCapture): Promise<SavedCapture> => {
-    const createdAt = now();
-    const id = `${input.stationId}-${createdAt.getTime()}`;
-    const current = await list();
+  const list = () => serialize(readAndRepair);
+
+  const save = ({ takenAt, ...input }: NewCapture): Promise<SavedCapture> => serialize(async () => {
+    const savedAt = now();
+    const current = await readAndRepair();
+    // L'identifiant suit l'enregistrement : deux imports d'une même photo restent distincts.
+    const baseId = `${input.stationId}-${savedAt.getTime()}`;
+    let id = baseId;
+    for (let suffix = 1; current.some(capture => capture.id === id); suffix++) id = `${baseId}-${suffix}`;
+    const createdAt = captureDate(takenAt, savedAt);
     let durableUri: string | undefined;
 
     if (!input.simulated) {
@@ -222,31 +249,26 @@ export function createFieldbookStore({ storage, files, now = () => new Date() }:
       }
     }
     return capture;
-  };
+  });
 
   const update = (
     id: string,
     patch: Partial<Pick<SavedCapture, 'assetId' | 'preparation' | 'officialSubmission' | 'officialSubmissionId' | 'officialPublicationNotified'>>,
     expectedOfficialSubmissionId?: string,
-  ): Promise<SavedCapture | undefined> => {
-    // Un reçu rapide ne doit pas être écrasé par l'écriture encore en cours de la tentative.
-    const result = updateQueue.then(async () => {
-      const captures = await list();
-      const index = captures.findIndex((capture) => capture.id === id);
-      if (index < 0) return undefined;
-      if (expectedOfficialSubmissionId !== undefined && (
-        captures[index].officialSubmissionId !== expectedOfficialSubmissionId || captures[index].officialPublicationNotified
-      )) return undefined;
-      captures[index] = { ...captures[index], ...patch };
-      await write(captures);
-      return captures[index];
-    });
-    updateQueue = result.catch(() => undefined);
-    return result;
-  };
+  ): Promise<SavedCapture | undefined> => serialize(async () => {
+    const captures = await readAndRepair();
+    const index = captures.findIndex((capture) => capture.id === id);
+    if (index < 0) return undefined;
+    if (expectedOfficialSubmissionId !== undefined && (
+      captures[index].officialSubmissionId !== expectedOfficialSubmissionId || captures[index].officialPublicationNotified
+    )) return undefined;
+    captures[index] = { ...captures[index], ...patch };
+    await write(captures);
+    return captures[index];
+  });
 
-  const remove = async (id: string): Promise<boolean> => {
-    const captures = await list();
+  const remove = (id: string): Promise<boolean> => serialize(async () => {
+    const captures = await readAndRepair();
     const capture = captures.find((item) => item.id === id);
     if (!capture) return false;
 
@@ -264,14 +286,14 @@ export function createFieldbookStore({ storage, files, now = () => new Date() }:
       }
     }
     return true;
-  };
+  });
 
-  const authorizeCapture = async (captureId: string, stationId: string, uri: string) => {
-    const captures = await list();
+  const authorizeCapture = (captureId: string, stationId: string, uri: string) => serialize(async () => {
+    const captures = await readAndRepair();
     return captures.some((capture) => capture.id === captureId &&
       capture.stationId === stationId && !capture.simulated &&
       capture.imageUri === uri && files.isManaged(uri));
-  };
+  });
 
   return { list, remove, save, update, authorizeCapture };
 }

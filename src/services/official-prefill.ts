@@ -1,3 +1,4 @@
+import type { DryRunReport } from './official-dry-run';
 export type OfficialPrefill = {
   address?: string;
   captureDate: string;
@@ -33,7 +34,8 @@ export type OfficialBridgeMessage =
   | { type: 'success'; message?: string }
   | { type: 'submission-started'; documentId: string }
   | { type: 'form-error'; message?: string }
-  | { type: 'contract-error'; fields: string[]; message: string };
+  | { type: 'contract-error'; fields: string[]; message: string }
+  | { type: 'dry-run-blocked'; report: DryRunReport };
 
 export function parseOfficialBridgeMessage(value: string): OfficialBridgeMessage | undefined {
   try {
@@ -44,7 +46,8 @@ export function parseOfficialBridgeMessage(value: string): OfficialBridgeMessage
       parsed.type === 'success' ||
       (parsed.type === 'submission-started' && typeof parsed.documentId === 'string') ||
       parsed.type === 'form-error' ||
-      parsed.type === 'contract-error'
+      parsed.type === 'contract-error' ||
+      (parsed.type === 'dry-run-blocked' && typeof parsed.report === 'object' && parsed.report !== null)
     ) {
       return parsed as OfficialBridgeMessage;
     }
@@ -122,7 +125,7 @@ export function buildObservatoirePrefillScript(payload: OfficialPrefill) {
         const current = String(control.value || '').trim();
         const owned = options.ownershipKey && ownedValues.get(control)?.[options.ownershipKey];
         const mayReplaceOwned = options.replaceOwned && owned === current;
-        if (current && !(options.zeroIsEmpty && Number(current) === 0) && !mayReplaceOwned) return false;
+        if (current && !(options.zeroIsEmpty && Number(current) === 0 && !ownedValues.has(control)) && !mayReplaceOwned) return false;
         const prototype = control.tagName === 'TEXTAREA'
           ? window.HTMLTextAreaElement.prototype
           : control.tagName === 'SELECT'
@@ -184,7 +187,7 @@ export function buildObservatoirePrefillScript(payload: OfficialPrefill) {
       };
       const fillCoordinate = (kind, value) => {
         if (!Number.isFinite(value)) return false;
-        return setValue(findCoordinate(kind), Number(value).toFixed(6), {
+        return setValue(findCoordinate(kind), String(value), {
           ownershipKey: kind,
           replaceOwned: true,
           zeroIsEmpty: true,
@@ -304,7 +307,7 @@ export function buildObservatoirePrefillScript(payload: OfficialPrefill) {
         const locatedAddress = street ? [number, street].filter(Boolean).join(' ') : undefined;
         if (fillByLabel(['titre de la fiche'], payload.address || locatedAddress)) fields.add('title');
         if (fillByLabel(['arrondissement', 'code postal'], payload.postalCode || document.querySelector('#input-postalCode')?.value)) fields.add('arrondissement');
-        if (fillExactByLabel(['ville'], payload.city)) fields.add('city');
+        if (fillExactByLabel(['ville'], payload.city || document.querySelector('#input-addressLocality')?.value)) fields.add('city');
         if (fillCaptureDate(payload.captureDate)) fields.add('captureDate');
         if (selectDevice()) fields.add('device');
         if (fillCoordinate('latitude', payload.latitude)) fields.add('latitude');

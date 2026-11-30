@@ -1,13 +1,34 @@
 type Coordinate = { latitude: number; longitude: number };
 
+/** `[ouest, sud, est, nord]`, comme les carrés de 1970. */
+export type CoordinateBounds = [number, number, number, number];
+
+export function isInsideBounds(point: Coordinate, [west, south, east, north]: CoordinateBounds) {
+  return point.longitude >= west && point.longitude <= east && point.latitude >= south && point.latitude <= north;
+}
+
+/**
+ * Le point proposé au formulaire, du plus sûr au moins sûr : la position gardée avec la photo
+ * (prise dans le viseur ou lue dans son GPS), le point exact de la reprise, puis la position
+ * actuelle du téléphone si elle est dans le carré de la photo. Placer le repère à la main reste
+ * le dernier recours.
+ */
 export function officialSubmissionCoordinate(input: {
   saved?: Coordinate;
   current?: Coordinate;
   station?: Coordinate;
   resumed: boolean;
+  imported?: boolean;
+  /** Le carré de 1970 de la photo, quand le lieu n'a pas de point exact. */
+  area?: CoordinateBounds;
 }) {
-  // Une photo reprise depuis le Carnet ne doit pas être déplacée à la position actuelle.
-  return input.saved ?? (input.resumed ? input.station : input.current ?? input.station);
+  if (input.saved) return input.saved;
+  if (input.imported) return undefined;
+  // Une photo reprise depuis Mes photos ne doit pas être déplacée n'importe où : seulement dans son carré.
+  if (input.resumed) {
+    return input.station ?? (input.current && input.area && isInsideBounds(input.current, input.area) ? input.current : undefined);
+  }
+  return input.current ?? input.station;
 }
 
 /** Synchronise le repère éditable du site avec le GPS de la photo, sans géocodage direct. */

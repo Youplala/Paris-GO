@@ -79,6 +79,14 @@
           "granularPermissions": []
         }
       ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": false,
+          "cameraPermission": "Autoriser Paris GO à utiliser l’appareil photo pour reconduire une vue historique.",
+          "microphonePermission": false
+        }
+      ],
       "expo-sharing",
       "expo-image"
     ],

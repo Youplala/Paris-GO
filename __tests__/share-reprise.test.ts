@@ -10,11 +10,11 @@ describe('shareMessage', () => {
     const mine = shareMessage({ place: 'Rue Pierre Lescot', beforeYear: 1970, mine: true });
     expect(mine).toContain('Rue Pierre Lescot, en 1970 et aujourd’hui');
     expect(mine).toContain('j’ai refait la photo');
-    expect(mine.endsWith(SITE_URL)).toBe(true);
+    expect(mine.endsWith('https://youplala.github.io/Paris-GO/')).toBe(true);
 
     const other = shareMessage({ place: 'Place des Vosges', beforeYear: 2008, mine: false });
     expect(other).not.toContain('j’ai refait');
-    expect(other.endsWith(SITE_URL)).toBe(true);
+    expect(other.endsWith('https://youplala.github.io/Paris-GO/')).toBe(true);
   });
 
   it('n’envoie jamais le dépôt GitHub', () => {
@@ -51,7 +51,9 @@ describe('shareReprise', () => {
     const nativeShare = jest.spyOn(NativeShare, 'share').mockResolvedValue({ action: 'sharedAction', activityType: undefined });
     await shareReprise({ title: 'Lieu', message: 'Texte', imageUri: 'file:///tmp/card.jpg' });
     expect(nativeShare).toHaveBeenCalledWith(
-      Platform.OS === 'ios' ? { message: 'Texte' } : { title: 'Lieu', message: 'Texte' },
+      Platform.OS === 'ios'
+        ? { message: 'Texte', url: 'file:///tmp/card.jpg' }
+        : { title: 'Lieu', message: 'Texte' },
     );
   });
 });

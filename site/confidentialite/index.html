@@ -9,8 +9,8 @@
   <meta property="og:description" content="Politique de confidentialité de l’application Paris GO&nbsp;: données traitées sur l’appareil, autorisations, connexions nécessaires et dépôt volontaire à l’Observatoire.">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="fr_FR">
-  <meta property="og:url" content="https://youplala.github.io/reprise/confidentialite/">
-  <link rel="canonical" href="https://youplala.github.io/reprise/confidentialite/">
+  <meta property="og:url" content="https://youplala.github.io/Paris-GO/confidentialite/">
+  <link rel="canonical" href="https://youplala.github.io/Paris-GO/confidentialite/">
   <link rel="icon" href="../assets/app-icon.png">
   <link rel="apple-touch-icon" href="../assets/app-icon.png">
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -37,7 +37,7 @@
         <p class="eyebrow">Vos données</p>
         <h1>Politique de confidentialité</h1>
         <p class="lead">Paris GO fonctionne sans compte, sans publicité et sans serveur de stockage utilisateur exploité par son éditeur.</p>
-        <div class="meta"><span>Dernière mise à jour&nbsp;: 27 septembre 2026</span><span>Version 1.0</span></div>
+        <div class="meta"><span>Dernière mise à jour&nbsp;: 30 novembre 2026</span><span>Version 1.0</span></div>
       </div>
     </header>
     <section class="doc">
@@ -47,7 +47,7 @@
           <ol><li><a href="#responsable">Responsable et périmètre</a></li><li><a href="#donnees">Données traitées sur l’appareil</a></li><li><a href="#autorisations">Autorisations</a></li><li><a href="#connexions">Connexions nécessaires</a></li><li><a href="#depot">Dépôt volontaire sur l’Observatoire</a></li><li><a href="#publiques">Données publiques affichées</a></li><li><a href="#suivi">Analyse, publicité et suivi</a></li><li><a href="#conservation">Conservation et suppression</a></li><li><a href="#securite">Sécurité</a></li><li><a href="#evolution">Évolution de cette politique</a></li><li><a href="#contact">Contact</a></li></ol>
         </details>
         <article class="prose">
-          <div class="notice"><p><strong>En bref.</strong> Vos prises de vue et votre carnet restent sur votre appareil. Un envoi vers l’Observatoire n’a lieu que lorsque vous vérifiez et soumettez volontairement son formulaire officiel.</p></div>
+          <div class="notice"><p><strong>En bref.</strong> Vos photos et leurs statuts sont conservés sur votre appareil dans Mes photos. Un dépôt à l’Observatoire a lieu uniquement lorsque vous vérifiez puis envoyez son formulaire officiel.</p></div>
 
           <h2 id="responsable">1. Responsable et périmètre</h2>
           <p>Paris GO est une application mobile gratuite et open source éditée par Élie Brosset à Paris, France. Elle aide à retrouver et à rephotographier des points de vue historiques de Paris. La présente politique décrit les traitements réalisés par l’application Paris GO. Les sites et services tiers accessibles depuis l’application appliquent leurs propres politiques.</p>
@@ -55,15 +55,18 @@
           <h2 id="donnees">2. Données traitées sur l’appareil</h2>
           <p>Avec votre autorisation ou lorsque vous déclenchez la fonction correspondante, Paris GO peut utiliser&nbsp;:</p>
           <ul>
-            <li><strong>votre position précise</strong>, pour afficher les points de vue proches, vous guider et associer une position à une prise de vue&nbsp;;</li>
+            <li><strong>votre position</strong>, pour afficher les points de vue proches et vous guider. Si vous avez déjà accordé cette autorisation, l’application peut conserver une position dans la fiche locale de la photo, séparément du fichier image, pour préparer le point du dépôt. La précision dépend de votre autorisation et de la mesure. Le centre d’un secteur historique est un repère approximatif&nbsp;;</li>
             <li><strong>la caméra</strong>, pour prendre une photographie&nbsp;;</li>
-            <li><strong>l’orientation du téléphone</strong>, pour faciliter le cadrage&nbsp;;</li>
-            <li><strong>la photothèque en ajout uniquement</strong>, pour enregistrer les photographies que vous créez.</li>
+            <li><strong>la photothèque en ajout uniquement</strong>, pour copier les photographies que vous créez. Une nouvelle prise est d’abord enregistrée automatiquement dans l’espace privé de Paris GO, accessible dans Mes photos. Après l’animation de la revue, l’application tente une copie dans Photos et peut demander l’autorisation d’ajout. En cas de refus, la photo reste dans Mes photos&nbsp;;</li>
+            <li><strong>une photo choisie dans Photos ou Fichiers</strong>, si votre version de Paris GO propose l’import. Le sélecteur privé du système transmet uniquement la photo sélectionnée, sans autorisation générale de lecture de la photothèque et sans créer de doublon dans Photos.</li>
           </ul>
-          <p>Votre carnet de prises de vue, les réglages de cadrage et l’état de certaines aides sont conservés localement. Si vous choisissez de mémoriser vos informations de contributeur (prénom et nom, e-mail, et facultativement âge, commune de résidence et pays), elles restent elles aussi uniquement sur votre appareil ; vous pouvez les oublier à tout moment depuis l’écran de dépôt. Paris GO ne possède aucun serveur de comptes ou de stockage de ces données.</p>
+          <p>Dans les versions qui prennent en charge la lecture des métadonnées à l’import, Paris GO lit la date et, si le système l’inclut, le lieu de prise de vue (GPS) des fichiers JPEG, PNG et HEIC, selon les formats disponibles sur l’appareil. Si le sélecteur masque la localisation, Paris GO ne la recherche pas dans la photothèque. En l’absence de GPS fourni, vous pouvez indiquer vous-même le point dans le formulaire.</p>
+          <p>La date et le GPS sont conservés séparément dans la fiche locale et peuvent servir à préparer le dépôt. La copie JPEG est débarrassée des champs EXIF, XMP, IPTC et des commentaires. Les profils de couleur ICC sont conservés lorsqu’ils sont présents. L’utilisation de la position lors de la préparation du dépôt est décrite ci-dessous.</p>
+          <p>Vos photos, balades, statuts de dépôt et réglages sont conservés sur votre appareil. Vous pouvez choisir de mémoriser vos informations de contributeur (prénom, nom, e-mail et, facultativement, âge, commune de résidence et pays). Elles restent sur votre appareil et vous pouvez les oublier depuis l’écran de dépôt. Paris GO ne dispose d’aucun serveur de comptes ou de stockage utilisateur.</p>
 
           <h2 id="autorisations">3. Autorisations</h2>
-          <p>Vous pouvez refuser ou retirer une autorisation depuis les réglages iOS ou Android. L’exploration de la carte reste disponible sans localisation, avec des fonctions de proximité réduites. Sur iOS, l’accès demandé à la photothèque est limité à l’ajout des photos créées&nbsp;; Paris GO ne parcourt pas votre photothèque.</p>
+          <p>Vous pouvez refuser ou retirer une autorisation depuis les réglages iOS ou Android. Vous pouvez explorer la carte sans autoriser la localisation, avec des fonctions de proximité réduites.</p>
+          <p>Lorsque vous lancez un partage, Paris GO prépare une carte avant/après avec crédits, un texte et le lien du projet pour le service que vous choisissez. Vous pouvez également exporter vos albums. Chaque action est volontaire. Le service choisi applique ensuite ses propres conditions aux éléments que vous lui partagez.</p>
 
           <h2 id="connexions">4. Connexions nécessaires</h2>
           <p>Pour fournir ses fonctions, Paris GO peut contacter&nbsp;:</p>
@@ -72,28 +75,30 @@
             <li><strong>la Bibliothèque historique de la Ville de Paris</strong>, afin d’afficher certaines images d’archives depuis ses permaliens&nbsp;;</li>
             <li><strong>le proxy d’images WordPress.com exploité par Automattic</strong>, afin de redimensionner et délivrer certaines images d’archives sans en embarquer une copie dans l’application&nbsp;;</li>
             <li><strong>l’Observatoire photo participatif des paysages parisiens</strong>, afin d’afficher les données publiques et, à votre demande, son formulaire de contribution&nbsp;;</li>
+            <li><strong>les services de géocodage configurés par le site de l’Observatoire</strong>, pour proposer une adresse à partir d’une position lors de la préparation du dépôt. Le formulaire observé le 30 novembre 2026 utilise Nominatim et peut interroger le service postal <code>geo.api.gouv.fr/communes</code> pour compléter le code postal&nbsp;;</li>
             <li><strong>les fournisseurs cartographiques</strong>&nbsp;: Apple Maps sur iOS, Google Maps sur Android et OpenStreetMap pour certaines cartes de détail.</li>
           </ul>
           <p>Ces services peuvent recevoir les informations techniques ordinaires d’une requête réseau, telles que l’adresse IP, ainsi que les données nécessaires à la fonction demandée, selon leurs propres politiques.</p>
 
           <h2 id="depot">5. Dépôt volontaire sur l’Observatoire</h2>
           <p>L’écran «&nbsp;Dépôt officiel&nbsp;» affiche dans une vue web le formulaire de <a href="https://observatoire-photo.paris/">observatoire-photo.paris</a>, animé par le CAUE de Paris. Paris GO peut y préparer la date, le lieu, les coordonnées du point de vue, le modèle d’appareil et les deux pièces jointes attendues&nbsp;: la photographie d’archive puis la photographie actuelle.</p>
-          <p>Le commentaire public reste vide. Vous pouvez modifier ou remplacer les éléments préparés. Votre identité n’est préremplie que si vous avez choisi de la mémoriser sur votre appareil ; sinon vous la renseignez vous-même. Vous cochez vous-même les consentements, vérifiez le formulaire puis déclenchez l’envoi. Aucun dépôt n’est automatique.</p>
-          <p>Lorsque vous validez ce formulaire, les informations et photos choisies sont transmises directement à l’Observatoire, et non à l’éditeur de Paris GO. Leur traitement, leur modération, leur publication et leur conservation relèvent de l’Observatoire.</p>
+          <p>Lorsque vous ouvrez volontairement le dépôt officiel, le formulaire reçoit les champs préparés, dont la date et la position lorsqu’elles sont disponibles. Pour proposer une adresse avant la validation, il peut transmettre les coordonnées à ses services de géocodage dès l’ouverture ou lorsque vous déplacez le repère. Vous validez vous-même le formulaire pour créer le dépôt et envoyer les photos.</p>
+          <p>Le commentaire reste libre. Un avis près du champ indique que la mention «&nbsp;Photo refaite avec Paris GO.&nbsp;» est ajoutée lors de l’envoi si Paris GO n’y est pas déjà mentionné. Vous pouvez modifier ou remplacer les éléments préparés. Votre identité est préremplie uniquement si vous avez choisi de la mémoriser sur cet appareil. Vous cochez vous-même les consentements, vérifiez le formulaire puis déclenchez l’envoi. Aucun dépôt n’est automatique.</p>
+          <p>Lorsque vous validez le formulaire, les informations et photos choisies sont transmises directement à l’Observatoire pour enregistrer le dépôt. L’Observatoire assure la modération, la publication et la conservation selon ses propres conditions. Une confirmation de réception est distincte de la publication, qui peut prendre plusieurs jours. Paris GO recherche ensuite l’identifiant du dépôt dans l’instantané public actualisé et peut signaler sa publication dans l’app, sans notification push ni recherche par identité ou GPS. Sans confirmation, le dépôt reste «&nbsp;À vérifier&nbsp;» et aucun renvoi automatique n’a lieu.</p>
 
           <h2 id="publiques">6. Données publiques affichées</h2>
           <p>Paris GO affiche des données et photographies déjà publiques de l’Observatoire et de la Bibliothèque historique de la Ville de Paris. Les noms des photographes et des contributrices ou contributeurs sont affichés uniquement pour l’attribution des œuvres et contributions.</p>
 
           <h2 id="suivi">7. Analyse, publicité et suivi</h2>
-          <p>La version 1.0 de Paris GO n’intègre ni publicité, ni profilage publicitaire, ni suivi entre applications. L’éditeur ne vend pas vos données personnelles.</p>
-          <p>Sur Android, Google indique que son SDK Maps peut traiter des métadonnées de requête et d’appareil, l’adresse IP, des interactions avec la carte, des diagnostics de plantage et un identifiant pseudonyme propre au SDK afin de fournir, mesurer et améliorer son service. Consultez la <a href="https://policies.google.com/privacy">politique de confidentialité de Google</a>.</p>
+          <p>Paris GO n’intègre ni publicité ni outil d’analyse d’audience propre à l’éditeur. L’éditeur ne vend pas vos données personnelles.</p>
+          <p>Sur Android, Google indique que son SDK Maps peut traiter des métadonnées de requête et d’appareil, l’adresse IP, des interactions avec la carte, des diagnostics de plantage et un identifiant pseudonyme propre au SDK afin de fournir, mesurer et améliorer son service. Paris GO ne reçoit pas ces journaux. Consultez la <a href="https://policies.google.com/privacy">politique de confidentialité de Google</a> et les <a href="https://developers.google.com/maps/documentation/android-sdk/play-data-disclosure">déclarations de données du SDK Android</a>.</p>
           <p>Les tuiles OpenStreetMap et le proxy d’images WordPress.com peuvent recevoir les métadonnées techniques ordinaires nécessaires à la livraison de leurs contenus, notamment l’adresse IP et les informations de requête. Consultez la <a href="https://osmfoundation.org/wiki/Privacy_Policy">politique de confidentialité de la Fondation OpenStreetMap</a> et la <a href="https://automattic.com/privacy/">politique de confidentialité d’Automattic</a>.</p>
 
           <h2 id="conservation">8. Conservation et suppression</h2>
           <p>Désinstaller l’application supprime ses données locales. Les photos déjà enregistrées dans votre photothèque restent sous votre contrôle et peuvent être supprimées depuis Photos ou Galerie. Pour une contribution déjà transmise, adressez votre demande à l’Observatoire selon ses propres modalités.</p>
 
           <h2 id="securite">9. Sécurité</h2>
-          <p>Paris GO limite les données manipulées au nécessaire, utilise des connexions HTTPS vers les services distants et ne demande pas d’accès complet à la photothèque. Aucun système ne peut toutefois garantir une sécurité absolue.</p>
+          <p>Paris GO limite les données manipulées au nécessaire, utilise des connexions HTTPS vers les services distants et utilise le sélecteur privé du système pour l’import. Aucun système ne peut toutefois garantir une sécurité absolue.</p>
 
           <h2 id="evolution">10. Évolution de cette politique</h2>
           <p>Cette page sera mise à jour si les pratiques de l’application évoluent. La date de dernière mise à jour figure en tête de page.</p>
@@ -116,7 +121,7 @@
       <div class="footer-grid">
         <div>
           <a class="brand" href="../"><img src="../assets/app-icon.png" alt="" width="36" height="36"><span>Paris GO</span></a>
-          <small>Politique de confidentialité, version 1.0. Dernière mise à jour&nbsp;: 27 septembre 2026.</small>
+          <small>Politique de confidentialité, version 1.0. Dernière mise à jour&nbsp;: 30 novembre 2026.</small>
         </div>
         <ul class="footer-links">
           <li><a href="../">Accueil</a></li>
