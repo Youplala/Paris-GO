@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta property="og:image" content="https://youplala.github.io/Paris-GO/assets/app-icon.png">
+  <meta name="theme-color" content="#F4F1EC">
+  <meta name="description" content="Une photo de Paris prise en 1970, une carte d’aujourd’hui : retrouvez où se tenait le photographe. Partie du jour, partie libre, défis entre amis. Gratuit, sans compte, sans publicité.">
+  <meta property="og:title" content="Parisdle — Paris, 1970">
+  <meta property="og:description" content="Une photo de 1970, une carte de Paris : posez votre repère là où se tenait le photographe.">
+  <meta property="og:type" content="website">
+  <meta property="og:locale" content="fr_FR">
+  <meta property="og:url" content="https://youplala.github.io/Paris-GO/play/">
+  <link rel="canonical" href="https://youplala.github.io/Paris-GO/play/">
+  <link rel="icon" href="../assets/app-icon.png">
+  <link rel="apple-touch-icon" href="../assets/app-icon.png">
+  <link rel="preconnect" href="https://i0.wp.com">
+  <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
+  <link rel="stylesheet" href="vendor/maplibre-gl.css">
+  <link rel="stylesheet" href="game.css?v=comparateur">
+  <title>Parisdle — le jeu de Paris GO</title>
+</head>
+<body data-state="loading">
+  <header class="top">
+    <a class="brand" href="../" aria-label="Paris GO, accueil">
+      <img src="../assets/app-icon.png" alt="" width="30" height="30">
+      <span>Paris&nbsp;GO</span>
+    </a>
+    <button class="game-name" id="home-btn" type="button" aria-label="Parisdle, accueil du jeu" disabled>Parisdle</button>
+    <p class="top-mode" id="mode-label" tabindex="-1"></p>
+    <div class="hud" id="hud">
+      <div class="hud-progress">
+        <p class="hud-round"><span class="sr">Manche </span><b id="hud-round">1/5</b></p>
+        <ol class="progress-marks" id="progress-marks" aria-hidden="true"><li></li><li></li><li></li><li></li><li></li></ol>
+      </div>
+      <p class="hud-score"><b id="hud-score">0</b> <span>pts</span></p>
+      <p class="hud-timer" id="hud-timer-wrap" role="timer" hidden><b id="hud-timer">60</b> <span>s</span></p>
+    </div>
+    <a class="top-link" href="../#app">L’application</a>
+  </header>
+
+  <div class="load-state" id="load-state" role="status">
+    <p id="load-message">Chargement de Parisdle…</p>
+    <button class="go" id="load-retry" type="button" hidden>Réessayer</button>
+    <noscript>Activez JavaScript pour jouer à Parisdle.</noscript>
+  </div>
+
+  <!-- ============ Accueil du jeu ============ -->
+  <section class="lobby" id="lobby" aria-labelledby="lobby-title">
+    <figure class="lobby-slider">
+      <div class="compare" id="lobby-compare">
+        <img id="lob-before" alt="" decoding="async" draggable="false">
+        <div class="after"><img id="lob-after" alt="" decoding="async" draggable="false"></div>
+        <div class="handle" aria-hidden="true"><span></span></div>
+        <p class="compare-status" role="status"></p>
+        <span class="tag tag-before">1970</span>
+        <span class="tag tag-after">Aujourd’hui</span>
+        <input class="range" id="lob-range" type="range" min="0" max="100" value="50" aria-label="Glisser pour comparer 1970 et aujourd’hui">
+      </div>
+      <span class="postmark" aria-hidden="true"><span>Paris</span><b>1970</b><span>aujourd’hui</span></span>
+      <figcaption>
+        <span id="lob-caption"></span>
+        <button class="ghost compact" id="lob-full" type="button" disabled>Agrandir</button>
+      </figcaption>
+    </figure>
+
+    <div class="lobby-copy">
+      <p class="kicker">Le jeu de Paris GO</p>
+      <h1 id="lobby-title">Parisdle.</h1>
+      <p class="lead">Une photo de 1970. Retrouvez-la sur le plan de Paris.</p>
+
+      <p class="notice" id="lobby-notice" role="status" hidden></p>
+      <button class="daily" id="daily-card" type="button">
+        <span class="daily-k" id="daily-kicker">Partie du jour</span>
+        <b id="daily-title">5 vues à retrouver</b>
+        <span class="daily-s" id="daily-status">Jouer →</span>
+      </button>
+      <button class="ghost resume" id="resume-btn" type="button" hidden>Reprendre la partie libre</button>
+      <button class="free" id="play-btn" type="button">
+        <b>Partie libre</b>
+        <span id="free-summary"></span>
+      </button>
+
+      <details class="options">
+        <summary>Modes</summary>
+        <div class="modes-row">
+          <div class="modes">
+            <button type="button" class="mode" data-mode="blink" aria-pressed="false" title="La photo s’efface au bout de 3 secondes"><span aria-hidden="true">⚡</span> Éclair <small>3 s</small></button>
+            <button type="button" class="mode" data-mode="mono" aria-pressed="false" title="Adieu les couleurs des diapositives"><span aria-hidden="true">◐</span> Noir et blanc</button>
+            <button type="button" class="mode" data-mode="nozoom" aria-pressed="false" title="Impossible de zoomer sur la photo"><span aria-hidden="true">⊘</span> Sans loupe</button>
+            <button type="button" class="mode" data-mode="nolabels" aria-pressed="false" title="La carte ne montre ni rues ni quartiers"><span aria-hidden="true">⌖</span> Sans noms</button>
+          </div>
+        </div>
+        <details class="advanced">
+          <summary>Chrono et secteur</summary>
+          <div class="opt-row">
+            <span>Chrono</span>
+            <div class="segmented" role="radiogroup" aria-label="Chrono">
+              <button type="button" role="radio" data-setting="timer" data-value="0">Aucun</button>
+              <button type="button" role="radio" data-setting="timer" data-value="60">60&nbsp;s</button>
+              <button type="button" role="radio" data-setting="timer" data-value="30">30&nbsp;s</button>
+            </div>
+          </div>
+          <div class="opt-row">
+            <span>Terrain</span>
+            <div class="segmented" role="radiogroup" aria-label="Terrain">
+              <button type="button" role="radio" data-setting="area" data-value="paris">Tout Paris</button>
+              <button type="button" role="radio" data-setting="area" data-value="quartier">Un quartier</button>
+            </div>
+          </div>
+          <label class="opt-row" id="arr-wrap">
+            <span>Arrondissement</span>
+            <select id="arr-select"></select>
+          </label>
+        </details>
+      </details>
+
+      <details class="options" id="archive-details">
+        <summary>Parties précédentes</summary>
+        <ol class="archive-list" id="archive-list"></ol>
+      </details>
+
+      <p class="record" id="record"></p>
+    </div>
+  </section>
+
+  <!-- ============ Partie ============ -->
+  <section class="game" id="game" aria-label="Partie en cours">
+    <div class="stage" id="stage">
+      <div class="photo-viewport" id="photo-viewport" tabindex="0" role="region" aria-label="Photo de 1970. Après avoir zoomé, les flèches déplacent la photo.">
+        <div class="photo-wrap" id="photo-wrap">
+          <img id="photo" alt="Photographie de Paris prise en 1970 : retrouvez où elle a été prise" decoding="async" draggable="false">
+          <div class="now-strip" id="now-strip" hidden>
+            <img id="now-img" alt="La rue photographiée aujourd’hui" decoding="async" draggable="false">
+            <span id="hint-year">Aujourd’hui · aperçu</span>
+          </div>
+          <p class="mount" id="mount" aria-hidden="true"><span id="mount-n">N° 1</span><span id="mount-era">Paris · 1970</span><span>24×36</span></p>
+        </div>
+        <div class="blink-veil" id="blink-veil"><p>La photo s’est effacée.<br><span>Fiez-vous à votre mémoire.</span></p></div>
+        <div class="loader" id="loader" aria-hidden="true"></div>
+        <div class="photo-error notice" id="photo-error" hidden>
+          <p id="photo-error-message" role="status"></p>
+          <button class="ghost" id="photo-retry" type="button">Réessayer</button>
+          <button class="ghost" id="photo-skip" type="button">Passer cette manche</button>
+        </div>
+      </div>
+      <div class="photo-toolbar">
+        <div class="zoom-tools" id="zoom-tools" aria-label="Zoom photo">
+          <button type="button" id="zoom-out" aria-label="Dézoomer">−</button>
+          <button type="button" id="zoom-reset" aria-label="Recadrer">⟲</button>
+          <button type="button" id="zoom-in" aria-label="Zoomer">+</button>
+        </div>
+        <button class="hint" id="hint-btn" type="button" aria-controls="now-strip" aria-expanded="false"><span id="hint-label">Aperçu actuel</span> <span class="hint-price" id="hint-price">−500 pts</span></button>
+        <button class="hint" id="hint-full-btn" type="button" aria-controls="now-strip" aria-label="Voir la photo entière pour 500 points de plus" hidden>Photo entière <span class="hint-price">−500 pts</span></button>
+        <p class="hint-text" id="hint-text" role="status" hidden></p>
+        <span id="credit-guess" class="sr"></span>
+      </div>
+    </div>
+
+    <div class="dock" id="dock">
+      <div class="dock-head">
+        <p id="dock-title">Plan de Paris</p>
+        <button class="ghost compact" type="button" id="dock-grow" aria-pressed="false">Agrandir le plan</button>
+      </div>
+      <div class="slot slot-dock" id="slot-dock">
+        <div id="map"></div>
+        <div class="map-status notice" id="map-status" hidden>
+          <p role="status">Impossible de charger le plan de Paris.</p>
+          <button class="ghost" id="map-retry" type="button">Recharger le plan</button>
+        </div>
+      </div>
+      <div class="dock-footer">
+        <p class="dock-instruction" id="dock-instruction" role="status">Posez votre repère</p>
+        <button class="go dock-action" id="action-btn" type="button" hidden>Valider ce point</button>
+      </div>
+    </div>
+
+    <!-- Résultat de la manche -->
+    <div class="result" id="result">
+      <div class="result-left">
+        <div class="slot slot-result" id="slot-result"></div>
+        <details class="res-links" id="res-links">
+          <summary>Crédits et itinéraires</summary>
+          <p class="res-credits" id="res-credits"></p>
+          <details class="go-menu" id="res-go">
+            <summary>Y aller</summary>
+            <div class="go-list"></div>
+          </details>
+          <a id="res-fiche" target="_blank" rel="noopener">Fiche de l’Observatoire ↗</a>
+        </details>
+      </div>
+      <div class="result-right">
+        <div class="result-place">
+          <div class="reveal-labels">
+            <p class="kicker" id="res-kicker"></p>
+            <span class="stamp" id="sc-stamp"></span>
+          </div>
+          <h2 id="res-place" tabindex="-1"></h2>
+          <p class="res-headline" id="res-headline"></p>
+        </div>
+        <div class="result-photo" id="result-photo">
+          <div class="compare" id="compare">
+            <img id="cmp-before" alt="" decoding="async" draggable="false">
+            <div class="after"><img id="cmp-after" alt="" decoding="async" draggable="false"></div>
+            <div class="handle" aria-hidden="true"><span></span></div>
+            <p class="compare-status" role="status"></p>
+            <span class="tag tag-before">1970</span>
+            <span class="tag tag-after">Aujourd’hui</span>
+            <input class="range" id="range" type="range" min="0" max="100" value="50" aria-label="Glisser pour comparer 1970 et aujourd’hui">
+          </div>
+          <button class="ghost compact" id="res-full" type="button" aria-label="Agrandir la comparaison"><span aria-hidden="true">⤢</span> Agrandir</button>
+        </div>
+        <figure class="mission-reveal" id="mission-reveal" hidden>
+          <div class="mission-image"><img id="mission-photo" alt="La photo de 1970 à refaire">
+            <span class="tag tag-before">1970</span>
+          </div>
+          <figcaption class="mission-invite">
+            <div>
+              <h3>Cette photo attend sa reprise.</h3>
+              <p>Sur le terrain, retrouvez le point de vue dans le carré et superposez l’archive à votre viseur.</p>
+              <p class="mission-credit" id="mission-credit"></p>
+            </div>
+            <div class="mission-actions">
+              <a class="go" id="mission-app">Ouvrir cette photo dans Paris GO</a>
+              <a href="../#app">Découvrir le viseur</a>
+              <a id="mission-source" target="_blank" rel="noopener">Archive BHVP ↗</a>
+            </div>
+          </figcaption>
+        </figure>
+        <div class="scores">
+          <div class="score"><span id="sc-distance-label">Distance</span><b id="sc-distance"></b><small id="sc-walk"></small></div>
+          <div class="score"><span>Points</span><b id="sc-points"></b><small id="sc-points-max">/ 5&nbsp;000</small></div>
+          <div class="score"><span>Total</span><b id="sc-total"></b><small id="sc-total-max"></small></div>
+          <div class="next">
+            <p class="kbd-hint"><kbd>Espace</kbd> pour continuer</p>
+            <button class="go" id="next-btn" type="button">Manche suivante</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ Fin de partie ============ -->
+  <section class="end" id="end" aria-labelledby="end-title">
+    <div class="end-left">
+      <div class="end-summary">
+        <p class="kicker" id="end-kicker"></p>
+        <p class="total"><b id="end-score">0</b><span>/ 25&nbsp;000 pts</span></p>
+        <h1 id="end-title" tabindex="-1"></h1>
+        <p class="versus" id="end-versus" hidden></p>
+        <div class="end-actions">
+          <button class="ghost compact" id="share-btn" type="button">Partager le score</button>
+          <button class="ghost compact" id="defi-btn" type="button">Défier un ami</button>
+          <button class="ghost compact" id="again-btn" type="button">Rejouer</button>
+        </div>
+        <label class="share-fallback" id="share-fallback" hidden>
+          Copiez ce message pour le partager.
+          <textarea id="share-text" readonly rows="4"></textarea>
+        </label>
+        <p class="end-note" id="end-note" aria-live="polite"></p>
+      </div>
+      <aside class="cta" aria-labelledby="cta-title">
+        <img id="cta-photo" src="../assets/illustrations/onboarding-cadrer.png" alt="">
+        <div>
+          <p class="kicker" id="cta-kicker">De la carte au terrain</p>
+          <h2 id="cta-title">Refaites une photo de 1970</h2>
+          <p id="cta-text">Sur place, Paris GO superpose la photo d’archive à votre viseur pour retrouver le même cadrage.</p>
+          <div class="cta-actions">
+            <a class="go" href="../#app" id="cta-link">Voir le viseur en action</a>
+            <a href="../#app" id="cta-discover" hidden>Découvrir Paris GO</a>
+          </div>
+        </div>
+      </aside>
+    </div>
+    <div class="end-right">
+      <header class="atlas-head">
+        <h2>Votre parcours</h2>
+        <p>Choisissez une photo pour voir l’écart.</p>
+      </header>
+      <div class="slot slot-end" id="slot-end"></div>
+      <ol class="recap" id="end-rounds" aria-label="Manches jouées"></ol>
+      <article class="recap-detail" id="recap-detail" aria-live="polite">
+        <div>
+          <h3 id="recap-title"></h3>
+          <p id="recap-result"></p>
+        </div>
+        <div class="recap-actions">
+          <button class="ghost compact" type="button" id="recap-view">Comparer les photos</button>
+          <a id="recap-route" target="_blank" rel="noopener">Itinéraire à pied ↗</a>
+          <a id="recap-source" target="_blank" rel="noopener">Fiche de l’Observatoire ↗</a>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <dialog class="viewer" id="viewer" aria-labelledby="viewer-title">
+    <div class="viewer-head">
+      <h2 id="viewer-title">1970 / aujourd’hui</h2>
+      <form method="dialog"><button class="ghost compact" type="submit" autofocus>Fermer</button></form>
+    </div>
+    <div class="compare" id="viewer-compare">
+      <img id="viewer-before" alt="" decoding="async" draggable="false">
+      <div class="after"><img id="viewer-after" alt="" decoding="async" draggable="false"></div>
+      <div class="handle" aria-hidden="true"><span></span></div>
+      <p class="compare-status" role="status"></p>
+      <span class="tag tag-before">1970</span>
+      <span class="tag tag-after">Aujourd’hui</span>
+      <input class="range" id="viewer-range" type="range" min="0" max="100" value="50" aria-label="Glisser pour comparer 1970 et aujourd’hui">
+    </div>
+    <p id="viewer-credit"></p>
+  </dialog>
+
+  <div class="toast" id="toast" role="status" hidden></div>
+
+  <script src="vendor/maplibre-gl.js"></script>
+  <script type="module" src="game.js"></script>
+</body>
+</html>

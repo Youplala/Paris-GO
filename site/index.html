@@ -2,352 +2,241 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#0F233A">
-  <meta name="description" content="Paris GO, application iPhone gratuite et open source : retrouvez les points de vue du concours photo « C’était Paris en 1970 », superposez l’archive à la caméra et refaites la photo aujourd’hui pour l’Observatoire photo participatif des paysages parisiens.">
-  <meta property="og:title" content="Paris GO — Refaire la photo de Paris, 56 ans plus tard">
-  <meta property="og:description" content="1 755 carrés, des dizaines de milliers de photographies de 1970. Retrouvez le point de vue, alignez le cadrage, contribuez à l’Observatoire.">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#F4F1EC">
+  <meta name="description" content="Paris GO, application gratuite et open source pour iPhone et Android : retrouvez les points de vue du concours « C’était Paris en 1970 » et refaites la photo aujourd’hui. Et Parisdle, le jeu : une photo de 1970, une carte de Paris.">
+  <meta property="og:title" content="Paris GO — Refaites la photo de Paris">
+  <meta property="og:description" content="30 060 photos de Paris prises en 1970. Retrouvez le point de vue, refaites la photo, ou jouez à Parisdle.">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="fr_FR">
-  <meta property="og:url" content="https://youplala.github.io/reprise/">
-  <meta property="og:image" content="https://youplala.github.io/reprise/assets/screenshots/01-accueil.png">
+  <meta property="og:url" content="https://youplala.github.io/Paris-GO/">
+  <meta property="og:image" content="https://youplala.github.io/Paris-GO/assets/screenshots/app/point-de-vue.jpg">
   <meta name="twitter:card" content="summary_large_image">
-  <link rel="canonical" href="https://youplala.github.io/reprise/">
+  <link rel="canonical" href="https://youplala.github.io/Paris-GO/">
   <link rel="icon" href="assets/app-icon.png">
   <link rel="apple-touch-icon" href="assets/app-icon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,300..800&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400&family=IBM+Plex+Mono:wght@500&display=swap">
-  <link rel="stylesheet" href="assets/styles.css">
-  <title>Paris GO — Explorez Paris, capturez 1970</title>
+  <link rel="preconnect" href="https://i0.wp.com">
+  <link rel="stylesheet" href="assets/site.css">
+  <title>Paris GO — Refaites la photo de Paris, 1970 ↔ aujourd’hui</title>
 </head>
 <body>
   <a class="skip-link" href="#contenu">Aller au contenu</a>
 
-  <nav class="site-nav" aria-label="Navigation principale">
-    <div class="container nav-inner">
-      <a class="brand" href="./">
-        <img src="assets/app-icon.png" alt="" width="36" height="36">
-        <span>Paris GO</span>
-      </a>
-      <div class="nav-links">
-        <a href="#histoire">L’histoire</a>
-        <a href="#application">L’application</a>
-        <a href="#comment">Comment ça marche</a>
-        <a href="support/">Assistance</a>
-        <a href="confidentialite/">Confidentialité</a>
-      </div>
-      <details class="mobile-nav">
-        <summary>Menu</summary>
-        <div class="mobile-nav-panel">
-          <a href="#histoire">L’histoire</a>
-          <a href="#application">L’application</a>
-          <a href="#comment">Comment ça marche</a>
-          <a href="support/">Assistance</a>
-          <a href="confidentialite/">Confidentialité</a>
-          <a href="conditions/">Conditions d’utilisation</a>
-          <a href="sources/">Sources et crédits</a>
-        </div>
-      </details>
-    </div>
-  </nav>
+  <header class="nav">
+    <a class="brand" href="./">
+      <img src="assets/app-icon.png" alt="" width="34" height="34">
+      <span>Paris&nbsp;GO</span>
+    </a>
+    <nav aria-label="Navigation principale">
+      <a href="#mission">La mission</a>
+      <a href="#app">L’application</a>
+      <a href="#jeu">Le jeu</a>
+    </nav>
+    <a class="go small" href="play/">Jouer</a>
+  </header>
 
   <main id="contenu">
-
-    <!-- Héros -->
-    <header class="hero grid-bg on-panel">
-      <div class="container hero-grid">
-        <div class="reveal">
-          <p class="eyebrow">Paris · 1970 → 2026</p>
-          <h1>Explorez Paris.<br><em>Capturez</em> 1970.</h1>
-          <p class="lead">En 1970, des milliers de Parisiennes et de Parisiens ont photographié leur ville carré par carré. Paris GO transforme ces archives en missions&nbsp;: repérez le point de vue le plus proche, marchez jusqu’au carré, superposez l’archive à votre caméra et capturez la même vue aujourd’hui. Carré après carré, la carte se complète.</p>
-          <div class="hero-actions">
-            <!-- TODO: lien App Store — remplacer href="#disponibilite" par l’URL App Store une fois l’app publiée -->
-            <a class="store-badge" href="#disponibilite" aria-describedby="store-note">
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16.37 12.7c.03 2.98 2.62 3.97 2.65 3.98-.02.07-.41 1.42-1.36 2.8-.82 1.2-1.68 2.39-3.03 2.41-1.32.03-1.75-.78-3.26-.78s-1.98.76-3.23.81c-1.3.05-2.29-1.29-3.12-2.48-1.7-2.45-3-6.91-1.25-9.93.87-1.5 2.42-2.44 4.1-2.47 1.28-.02 2.49.86 3.27.86.78 0 2.25-1.06 3.79-.91.65.03 2.46.26 3.63 1.97-.09.06-2.17 1.27-2.19 3.74zM13.9 5.34c.7-.84 1.16-2.01 1.03-3.18-1 .04-2.21.67-2.93 1.5-.64.74-1.2 1.93-1.05 3.07 1.12.09 2.26-.57 2.95-1.39z"/></svg>
-              <span><small>Télécharger dans</small><b>l’App Store</b></span>
-            </a>
-            <a class="button ghost" href="https://github.com/Youplala/reprise">Voir le code source</a>
-          </div>
-          <p class="store-note" id="store-note">Gratuit · Sans compte · Sans publicité · Open source (MIT)</p>
+    <!-- ============ Hero ============ -->
+    <section class="hero">
+      <div class="hero-copy">
+        <h1>Refaites la photo de&nbsp;Paris.</h1>
+        <p class="lead">En 1970, des milliers de photographes amateurs ont photographié Paris rue par rue. Paris&nbsp;GO vous emmène à l’endroit exact où ils se tenaient, pour refaire la même photo, aujourd’hui.</p>
+        <div class="actions">
+          <a class="go" href="play/">Jouer à Parisdle</a>
+          <a class="ghost" href="#app">Découvrir l’application</a>
         </div>
-
-        <div class="hero-stage" aria-label="Deux écrans de l’application Paris GO">
-          <div class="phone back">
-            <img src="assets/screenshots/02-carte-grille.png" alt="Carte de Paris couverte par la grille des 1 755 carrés du concours de 1970, colorée selon la progression des reprises" width="414" height="900" loading="eager">
-            <span class="side l1"></span><span class="side l2"></span><span class="side l3"></span><span class="side r1"></span>
-          </div>
-          <div class="phone front">
-            <img src="assets/screenshots/01-accueil.png" alt="Écran d’accueil de Paris GO : « Paris, photographié rue par rue en 1970 », le pouls du collectif et un point de vue à reconduire place de l’Opéra" width="414" height="900" loading="eager">
-            <span class="side l1"></span><span class="side l2"></span><span class="side l3"></span><span class="side r1"></span>
-          </div>
-          <p class="caption">Captures iPhone · version 1.0</p>
-        </div>
+        <dl class="stats">
+          <div><dd data-metric="archivePhotos">30 060</dd><dt>photos de 1970</dt></div>
+          <div><dd data-metric="recaptures">3 106</dd><dt>déjà refaites</dt></div>
+          <div><dd data-metric="contributors">245</dd><dt>photographes d’aujourd’hui</dt></div>
+        </dl>
       </div>
 
-      <div class="facts" aria-label="Le concours de 1970 en chiffres">
-        <div class="container">
-          <div class="fact"><strong>1 755</strong><span>carrés de 250 m de côté</span></div>
-          <div class="fact"><strong>≈ 2 800</strong><span>photographes amateurs</span></div>
-          <div class="fact"><strong>Des dizaines de milliers</strong><span>d’images conservées à la BHVP</span></div>
-          <div class="fact"><strong>30 nov. 2026</strong><span>fin de la campagne 2026</span></div>
+      <figure class="slide">
+        <div class="compare" id="hero-compare">
+          <img id="hero-before" alt="" decoding="async" draggable="false">
+          <div class="after"><img id="hero-after" alt="" decoding="async" draggable="false"></div>
+          <div class="handle" aria-hidden="true"><span></span></div>
+          <span class="tag tag-before">1970</span>
+          <span class="tag tag-after">Aujourd’hui</span>
+          <input class="range" id="hero-range" type="range" disabled min="0" max="100" value="50" aria-label="Glisser pour comparer 1970 et aujourd’hui">
         </div>
-      </div>
-    </header>
-
-    <!-- Histoire -->
-    <section class="section grid-bg-light" id="histoire" aria-labelledby="histoire-titre">
-      <div class="container">
-        <div class="section-head">
-          <p class="eyebrow">Deux campagnes, une ville</p>
-          <h2 id="histoire-titre">Paris a déjà été photographié rue par rue. C’est le moment de recommencer.</h2>
-        </div>
-        <div class="epochs">
-          <article class="epoch">
-            <span class="year">1970<sup>Le concours</sup></span>
-            <h3>«&nbsp;C’était Paris en 1970&nbsp;»</h3>
-            <p>La FNAC et la Ville de Paris lancent un concours photographique d’une ampleur inédite. La capitale est découpée en <strong>1 755 carrés de 250 mètres</strong>&nbsp;; chaque participant se voit attribuer le sien et doit en rapporter des vues&nbsp;: façades, cours, commerces, chantiers, passants.</p>
-            <p>Environ <strong>2 800 photographes amateurs</strong> répondent à l’appel. Les dizaines de milliers d’images qu’ils déposent forment aujourd’hui le fonds «&nbsp;C’était Paris en 1970&nbsp;», conservé par la Bibliothèque historique de la Ville de Paris (BHVP) et consultable en ligne.</p>
-            <ul class="tiles" aria-hidden="true">
-              <li></li><li></li><li class="a"></li><li></li><li></li><li class="d"></li><li></li><li></li><li class="a"></li><li></li><li></li><li></li>
-              <li class="a"></li><li></li><li></li><li class="b"></li><li></li><li></li><li class="a"></li><li></li><li></li><li></li><li class="c"></li><li></li>
-              <li></li><li class="c"></li><li></li><li></li><li class="a"></li><li></li><li></li><li class="d"></li><li></li><li class="a"></li><li></li><li></li>
-              <li></li><li></li><li class="d"></li><li></li><li></li><li class="a"></li><li></li><li></li><li class="b"></li><li></li><li></li><li class="a"></li>
-            </ul>
-          </article>
-          <article class="epoch">
-            <span class="year">2026<sup>La reprise</sup></span>
-            <h3>L’Observatoire photo participatif des paysages parisiens</h3>
-            <p>Animé par le <strong>CAUE de Paris</strong>, l’Observatoire invite chacune et chacun à retrouver les points de vue de 1970 et à les rephotographier au même endroit, dans le même cadrage. Placées côte à côte, les deux images racontent un demi-siècle de transformations&nbsp;: ce qui a disparu, ce qui tient, ce qui a poussé.</p>
-            <p>La campagne est ouverte à tous, sans matériel particulier. Elle se termine le <strong>30&nbsp;novembre 2026</strong>. Paris GO est l’outil de terrain qui manquait pour y participer depuis un iPhone.</p>
-            <span class="deadline">Campagne ouverte jusqu’au 30 novembre 2026</span>
-          </article>
-        </div>
-      </div>
+        <span class="postmark" aria-hidden="true"><span>Paris</span><b>1970</b><span>aujourd’hui</span></span>
+        <figcaption>
+          <span id="hero-caption" role="status">Chargement du comparatif…</span>
+          <div class="slide-actions">
+            <button class="ghost small" id="hero-full" type="button" disabled>Agrandir</button>
+            <button class="ghost small" id="hero-next" type="button" disabled>Autre rue</button>
+          </div>
+        </figcaption>
+      </figure>
     </section>
 
-    <!-- Application -->
-    <section class="section panel grid-bg" id="application" aria-labelledby="application-titre">
-      <div class="container">
-        <div class="section-head">
-          <p class="eyebrow">L’application</p>
-          <h2 id="application-titre">Une carte à compléter, carré par carré.</h2>
-          <p class="lead">Paris GO réunit les données publiques de l’Observatoire et les archives de la BHVP en un seul compagnon de terrain. Vous choisissez un point de vue, vous y allez, vous cadrez, vous photographiez.</p>
-        </div>
-
-        <div class="features">
-          <article class="feature">
-            <div class="feature-visual">
-              <div class="phone">
-                <img src="assets/screenshots/02-carte-grille.png" alt="Carte de la grille de 1970 : les carrés déjà repris apparaissent en bleu, ceux encore à faire en terre cuite, avec un indicateur de progression globale" width="414" height="900" loading="lazy">
-                <span class="side l1"></span><span class="side l2"></span><span class="side l3"></span><span class="side r1"></span>
-              </div>
-            </div>
-            <div class="feature-text">
-              <span class="index">01 — La carte</span>
-              <h3>La grille de 1970 sur le Paris d’aujourd’hui</h3>
-              <p>Les 1 755 carrés du concours sont posés sur la carte, colorés selon leur taux de reprise. Touchez un quartier pour voir ce qui reste à faire, filtrez les vues encore à reprendre ou celles déjà publiées, cherchez une rue ou un arrondissement.</p>
-            </div>
-          </article>
-
-          <article class="feature">
-            <div class="feature-visual">
-              <div class="phone">
-                <img src="assets/screenshots/01-accueil.png" alt="Écran Autour : le point de vue le plus proche à reconduire, ici 3 place de l’Opéra, avec la photographie d’archive et le bouton « Refaire cette photo »" width="414" height="900" loading="lazy">
-                <span class="side l1"></span><span class="side l2"></span><span class="side l3"></span><span class="side r1"></span>
-              </div>
-            </div>
-            <div class="feature-text">
-              <span class="index">02 — Autour de vous</span>
-              <h3>Les photos de 1970 prises là où vous êtes</h3>
-              <p>Depuis un trottoir, une terrasse ou une sortie de métro, Paris GO vous montre les vues de 1970 les plus proches, chargées directement depuis la visionneuse de la BHVP, avec le nom du photographe et le lieu indexé par la bibliothèque.</p>
-            </div>
-          </article>
-
-          <article class="feature">
-            <div class="feature-visual">
-              <div class="overlay-demo" role="img" aria-label="Illustration : la photographie d’archive est superposée en transparence à l’image de la caméra, avec une grille de cadrage et un curseur d’opacité">
-                <div class="screen">
-                  <div class="archive"></div>
-                  <div class="grid"></div>
-                  <div class="frame"></div>
-                  <span class="label">Superposition · 1970</span>
-                  <div class="slider"></div>
-                  <div class="shutter"></div>
-                </div>
-              </div>
-            </div>
-            <div class="feature-text">
-              <span class="index">03 — La caméra</span>
-              <h3>L’archive en transparence sur votre viseur</h3>
-              <p>Ajustez l’opacité de la photographie de 1970 par-dessus l’image de la caméra, alignez les corniches, les fenêtres et les lignes de fuite, puis déclenchez. Des repères d’inclinaison vous aident à retrouver la hauteur et l’aplomb de l’époque. Aucune analyse d’image automatique&nbsp;: c’est votre œil qui décide.</p>
-              <ul>
-                <li>La photo est enregistrée dans Photos, en <strong>ajout seul</strong>&nbsp;: Paris GO ne lit jamais votre photothèque.</li>
-                <li>Vos prises de vue et votre carnet restent sur le téléphone.</li>
-              </ul>
-            </div>
-          </article>
-
-          <article class="feature">
-            <div class="feature-visual">
-              <div class="phone">
-                <img src="assets/screenshots/04-collectif.png" alt="Écran Collectif : les chiffres du mois, les contributrices et contributeurs les plus actifs et une comparaison avant-après avenue Ledru-Rollin, 1970 et 2026" width="414" height="900" loading="lazy">
-                <span class="side l1"></span><span class="side l2"></span><span class="side l3"></span><span class="side r1"></span>
-              </div>
-            </div>
-            <div class="feature-text">
-              <span class="index">04 — La contribution</span>
-              <h3>Le formulaire officiel, préparé mais jamais envoyé à votre place</h3>
-              <p>Quand vous êtes satisfait de votre reprise, Paris GO ouvre le formulaire de l’Observatoire et y prépare ce qui est public&nbsp;: la date, le lieu, les coordonnées du point de vue, le modèle d’appareil et les deux photographies attendues. Vous renseignez vous-même votre identité et les consentements, vous vérifiez chaque champ, puis vous déclenchez l’envoi. Rien ne part sans vous.</p>
-              <p>L’écran Collectif suit ensuite l’avancement de la campagne et les comparaisons avant-après déjà publiées.</p>
-            </div>
-          </article>
+    <!-- ============ Mission ============ -->
+    <section class="mission" id="mission" aria-labelledby="mission-titre">
+      <div class="mission-copy">
+        <p class="kicker">La mission</p>
+        <h2 id="mission-titre">30 000 photos de 1970. Chacune attend sa jumelle.</h2>
+        <p>En 1970, la FNAC et la Ville de Paris lancent le concours «&nbsp;C’était Paris en 1970&nbsp;». La capitale est découpée en carrés de 250&nbsp;mètres&nbsp;; environ 2&nbsp;800 photographes amateurs en rapportent façades, cours, commerces, chantiers et passants. Leurs images sont conservées par la Bibliothèque historique de la Ville de Paris.</p>
+        <p>L’Observatoire photo participatif des paysages parisiens, animé par le CAUE de Paris, invite chacun à retrouver ces points de vue et à les rephotographier au même endroit, dans le même cadrage. Paris&nbsp;GO vous aide à retrouver ces lieux et à documenter leur évolution. La première campagne s’est déroulée du 5&nbsp;mai au 30&nbsp;novembre&nbsp;2026.</p>
+        <aside class="friend">
+          <p><b>Plutôt sur ordinateur&nbsp;?</b> Cyrille Legras a imaginé une version web pour explorer l’Observatoire&nbsp;: carte, dernières reprises, photographes de 1970 et d’aujourd’hui, arrondissements.</p>
+          <a class="ghost small" href="https://paris-1970-2026.legras.me/" rel="noopener">Explorer l’Observatoire sur le web ↗</a>
+        </aside>
+        <div class="progress">
+          <p class="big"><b id="pct">10,3&nbsp;%</b> <span>de Paris refait</span></p>
+          <ul class="legend" id="legend"></ul>
         </div>
       </div>
+      <figure class="grid-map">
+        <svg id="grid-svg" role="img" tabindex="0" aria-labelledby="grid-desc"><desc id="grid-desc">Carte de Paris découpée en secteurs de 250 mètres, colorés selon la part des photos de 1970 déjà refaites.</desc></svg>
+        <div class="tip" id="grid-tip" role="status" hidden></div>
+        <figcaption>Chaque carré est un secteur de 250&nbsp;m du concours de 1970. Survolez ou touchez un secteur pour voir sa progression. Au clavier, utilisez les flèches. <span id="grid-date"></span></figcaption>
+      </figure>
     </section>
 
-    <!-- Comment ça marche -->
-    <section class="section" id="comment" aria-labelledby="comment-titre">
-      <div class="container">
-        <div class="section-head">
-          <p class="eyebrow">Comment ça marche</p>
-          <h2 id="comment-titre">Quatre gestes, une capture.</h2>
-          <p class="lead">Une sortie de vingt minutes suffit, et chaque capture fait avancer le collectif. Pas de compte à créer, pas de matériel à acheter&nbsp;: l’iPhone que vous avez déjà.</p>
+    <!-- ============ Application ============ -->
+    <section class="app" id="app" aria-labelledby="app-titre">
+      <header class="section-head">
+        <p class="kicker">L’application</p>
+        <h2 id="app-titre">Un compagnon de terrain dans votre poche.</h2>
+      </header>
+      <div class="story">
+        <div class="phone-col" aria-hidden="true">
+          <div class="phone">
+            <img class="screen is-active" data-screen="autour" src="assets/screenshots/app/autour.jpg" alt="" width="390" height="844">
+            <div class="screen viewfinder" data-screen="camera">
+              <img src="assets/screenshots/app/camera.jpg" alt="" width="390" height="844" loading="lazy">
+            </div>
+            <img class="screen" data-screen="mes-photos" src="assets/screenshots/app/mes-photos.jpg" alt="" width="390" height="844" loading="lazy">
+            <div class="screen community-shot" data-screen="collectif">
+              <img src="assets/screenshots/app/collectif.jpg" alt="" width="390" height="844" loading="lazy">
+            </div>
+          </div>
         </div>
         <ol class="steps">
-          <li class="step">
-            <span class="verb">Explorer</span>
-            <h3>Choisissez une mission</h3>
-            <p>Sur la carte ou autour de vous, les points de vue de 1970 encore à reprendre apparaissent comme des missions ouvertes. Ouvrez-en une, lisez sa légende, situez le carré.</p>
+          <li class="step" data-screen="autour">
+            <img src="assets/illustrations/onboarding-trouver.png" alt="" width="96" height="96" loading="lazy">
+            <h3><span>1</span> Choisissez une mission</h3>
+            <p>Autour de vous, les photos de 1970 prises à quelques rues, regroupées par quartier. Une mission du jour, une progression à compléter.</p>
+            <img class="inline-shot" src="assets/screenshots/app/autour.jpg" alt="Accueil de Paris GO, avec la mission du jour dans le 4e arrondissement et les quatre onglets" loading="lazy">
           </li>
-          <li class="step">
-            <span class="verb">Marcher</span>
-            <h3>Rendez-vous sur place</h3>
-            <p>Paris GO vous guide jusqu’au carré et affiche l’archive en grand pour reconnaître le bâtiment, l’angle de rue ou la perspective d’origine.</p>
+          <li class="step" data-screen="camera">
+            <img src="assets/illustrations/onboarding-cadrer.png" alt="" width="96" height="96" loading="lazy">
+            <h3><span>2</span> Refaites la photo</h3>
+            <p>Sur place, la photo de 1970 se pose en transparence sur votre viseur. Avancez, reculez, tournez jusqu’à ce que les façades se superposent, puis déclenchez.</p>
+            <div class="inline-shot viewfinder">
+              <img src="assets/screenshots/app/camera.jpg" alt="Aperçu du viseur avec la photographie de 1970 superposée en transparence" width="390" height="844" loading="lazy">
+            </div>
           </li>
-          <li class="step">
-            <span class="verb">Capturer</span>
-            <h3>Alignez et capturez</h3>
-            <p>Superposez l’archive à la caméra, réglez sa transparence, ajustez votre position jusqu’à ce que les lignes coïncident, puis photographiez.</p>
+          <li class="step" data-screen="mes-photos">
+            <img src="assets/illustrations/badge-premiere-reprise.png" alt="" width="96" height="96" loading="lazy">
+            <h3><span>3</span> Retrouvez-la dans Mes photos</h3>
+            <p>Vos photos restent sur votre téléphone. L’onglet Mes photos réunit vos balades, vos prises de vue et le statut de chaque contribution. Si le dépôt est ouvert, vous pouvez préparer le formulaire officiel de l’Observatoire, vérifier vos informations et l’envoyer vous-même.</p>
+            <img class="inline-shot" src="assets/screenshots/app/mes-photos.jpg" alt="Onglet Mes photos avec une balade, les badges et les statuts À vérifier, Publiée, En attente et À contribuer" loading="lazy">
           </li>
-          <li class="step">
-            <span class="verb">Compléter</span>
-            <h3>Complétez la carte, envoyez vous-même</h3>
-            <p>Paris GO prépare le formulaire de l’Observatoire avec les deux photos. Vous complétez votre identité, relisez, et envoyez quand vous le décidez.</p>
+          <li class="step" data-screen="collectif">
+            <img src="assets/illustrations/onboarding-partager.png" alt="" width="96" height="96" loading="lazy">
+            <h3><span>4</span> Rejoignez la communauté</h3>
+            <p>Les photographes les plus actifs, les dernières photos refaites dans Paris, et la part de la ville qu’il reste à photographier.</p>
+            <div class="inline-shot community-shot">
+              <img src="assets/screenshots/app/collectif.jpg" alt="Écran Communauté avec les contributeurs les plus actifs et les dernières photos refaites" width="390" height="844" loading="lazy">
+            </div>
           </li>
         </ol>
       </div>
-    </section>
-
-    <!-- Engagements -->
-    <section class="section panel" id="engagements" aria-labelledby="engagements-titre">
-      <div class="container">
-        <div class="section-head">
-          <p class="eyebrow">Nos engagements</p>
-          <h2 id="engagements-titre">Une application qui ne vous demande rien.</h2>
-        </div>
-        <ul class="pledges">
-          <li class="pledge">
-            <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="14"/><path d="M14 20h12M20 14v12"/></svg>
-            <div><h3>Gratuite, sans achat intégré</h3><p>Aucune option payante, aucune version «&nbsp;pro&nbsp;». Le projet est bénévole et le restera pendant toute la campagne.</p></div>
-          </li>
-          <li class="pledge">
-            <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="15" r="6"/><path d="M8 33c1.5-6 6-9 12-9s10.5 3 12 9"/><path d="M6 6l28 28"/></svg>
-            <div><h3>Sans compte</h3><p>Pas d’inscription, pas de mot de passe, pas de profil. L’application n’a aucun serveur d’utilisateurs.</p></div>
-          </li>
-          <li class="pledge">
-            <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="7" y="9" width="26" height="22" rx="3"/><path d="M7 15h26M12 22h9"/><path d="M6 6l28 28"/></svg>
-            <div><h3>Sans publicité ni suivi</h3><p>Aucune régie, aucun profilage, aucun suivi entre applications. Les seules connexions servent à afficher les archives et les données publiques.</p></div>
-          </li>
-          <li class="pledge">
-            <svg viewBox="0 0 40 40" aria-hidden="true"><rect x="8" y="8" width="24" height="24" rx="4"/><path d="M14 20l4 4 8-8"/></svg>
-            <div><h3>Photos en ajout seul</h3><p>Paris GO demande uniquement le droit d’enregistrer les photos qu’elle crée. Elle ne parcourt jamais votre bibliothèque.</p></div>
-          </li>
-          <li class="pledge">
-            <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 20l8 8M32 20l-8 8M8 20l8-8M32 20l-8-8"/><path d="M23 10l-6 20"/></svg>
-            <div><h3>Open source, licence MIT</h3><p>Le code est public sur <a href="https://github.com/Youplala/reprise">GitHub</a>. Chacun peut le lire, le vérifier, proposer une amélioration.</p></div>
-          </li>
-          <li class="pledge">
-            <svg viewBox="0 0 40 40" aria-hidden="true"><path d="M8 30V12a2 2 0 012-2h20a2 2 0 012 2v18"/><path d="M4 30h32"/><path d="M14 17h12M14 22h8"/></svg>
-            <div><h3>Jamais d’envoi automatique</h3><p>Le formulaire officiel est préparé, pas soumis. Identité, consentements et bouton d’envoi restent entre vos mains.</p></div>
-          </li>
-        </ul>
+      <ul class="promises">
+        <li>Gratuite, sans achat intégré</li>
+        <li>Sans compte</li>
+        <li>Sans publicité</li>
+        <li>Jamais d’envoi automatique</li>
+        <li>Open source, licence MIT</li>
+      </ul>
+      <div class="store">
+        <p>Paris&nbsp;GO est conçue pour iPhone et Android.</p>
+        <a class="ghost" href="https://github.com/Youplala/Paris-GO">Voir le projet sur GitHub</a>
       </div>
     </section>
 
-    <!-- Crédits -->
-    <section class="section grid-bg-light" id="credits" aria-labelledby="credits-titre">
-      <div class="container">
-        <div class="section-head">
-          <p class="eyebrow">Sur les épaules de qui</p>
-          <h2 id="credits-titre">Paris GO s’appuie sur des institutions et des communs.</h2>
-        </div>
-        <ul class="credits">
-          <li class="credit">
-            <span class="who">Archives</span>
-            <h3>Bibliothèque historique de la Ville de Paris</h3>
-            <p>Conserve le fonds «&nbsp;C’était Paris en 1970&nbsp;». Les images sont chargées depuis sa <a href="https://bibliotheques-specialisees.paris.fr/">visionneuse</a> par permalien, jamais copiées dans l’application.</p>
-          </li>
-          <li class="credit">
-            <span class="who">Campagne 2026</span>
-            <h3>Observatoire photo participatif</h3>
-            <p>Animé par le <a href="https://www.caue75.fr/">CAUE de Paris</a>. Les reprises publiées et la progression par carré viennent d’<a href="https://observatoire-photo.paris/">observatoire-photo.paris</a>.</p>
-          </li>
-          <li class="credit">
-            <span class="who">Cartographie</span>
-            <h3>Apple Plans et OpenStreetMap</h3>
-            <p>La carte principale est celle de la plateforme&nbsp;; certaines vues de détail utilisent les tuiles © contributeurs OpenStreetMap, sous licence ODbL.</p>
-          </li>
-          <li class="credit">
-            <span class="who">Métadonnées</span>
-            <h3>Projet paris-1970</h3>
-            <p>Auteurs et lieux des dossiers de 1970, normalisés à partir des notices BHVP par un projet open source indépendant.</p>
-          </li>
+    <!-- ============ Jeu ============ -->
+    <section class="game" id="jeu" aria-labelledby="jeu-titre">
+      <div class="game-copy">
+        <p class="kicker light">Le jeu</p>
+        <h2 id="jeu-titre">Parisdle.</h2>
+        <p class="lead">Le jeu quotidien de Paris&nbsp;GO. Une photo de 1970, une carte de Paris&nbsp;: devinez la rue où se tenait le photographe, au mètre près, puis glissez pour voir ce qu’elle est devenue.</p>
+        <ul class="perks">
+          <li><b>Au mètre près.</b> Pas un pays, pas une ville&nbsp;: une rue, un trottoir.</li>
+          <li><b>La récompense, c’est aujourd’hui.</b> Chaque réponse révèle la même vue, refaite par un Parisien.</li>
+          <li><b>Des lieux bien réels.</b> Chaque photo est à quelques stations de métro&nbsp;: allez-y.</li>
+          <li><b>Une partie par jour.</b> La même pour tout le monde, à comparer entre amis.</li>
         </ul>
-        <div class="disclaimer">
-          <p><strong>Projet indépendant.</strong> Paris GO est éditée par Élie Brosset. Elle n’est ni éditée ni approuvée par la Ville de Paris, la BHVP ou le CAUE de Paris&nbsp;; elle accompagne leur campagne publique sans s’y substituer.</p>
-          <a class="button ghost" href="sources/">Sources, crédits et licences</a>
+        <div class="actions">
+          <a class="go" href="daily/">Partie du jour</a>
+          <a class="ghost light" href="play/">Partie libre</a>
         </div>
       </div>
-    </section>
 
-    <!-- Disponibilité -->
-    <section class="section panel grid-bg on-panel" id="disponibilite" aria-labelledby="dispo-titre">
-      <div class="container">
-        <div class="section-head reveal">
-          <p class="eyebrow">Disponibilité</p>
-          <h2 id="dispo-titre">Bientôt dans l’App&nbsp;Store.</h2>
-          <p class="lead">Paris GO 1.0 est en cours de publication pour iPhone. En attendant, le code source est ouvert et l’assistance répond déjà aux questions.</p>
-          <div class="hero-actions">
-            <!-- TODO: lien App Store — remplacer href="#disponibilite" par l’URL App Store une fois l’app publiée -->
-            <a class="store-badge" href="#disponibilite">
-              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16.37 12.7c.03 2.98 2.62 3.97 2.65 3.98-.02.07-.41 1.42-1.36 2.8-.82 1.2-1.68 2.39-3.03 2.41-1.32.03-1.75-.78-3.26-.78s-1.98.76-3.23.81c-1.3.05-2.29-1.29-3.12-2.48-1.7-2.45-3-6.91-1.25-9.93.87-1.5 2.42-2.44 4.1-2.47 1.28-.02 2.49.86 3.27.86.78 0 2.25-1.06 3.79-.91.65.03 2.46.26 3.63 1.97-.09.06-2.17 1.27-2.19 3.74zM13.9 5.34c.7-.84 1.16-2.01 1.03-3.18-1 .04-2.21.67-2.93 1.5-.64.74-1.2 1.93-1.05 3.07 1.12.09 2.26-.57 2.95-1.39z"/></svg>
-              <span><small>Télécharger dans</small><b>l’App Store</b></span>
-            </a>
-            <a class="button ghost" href="support/">Une question&nbsp;? L’assistance</a>
+      <div class="quiz" id="quiz">
+        <p class="quiz-k">Échauffement</p>
+        <div class="quiz-photo">
+          <div class="compare" id="quiz-compare">
+            <img id="quiz-before" alt="Photographie de Paris prise en 1970" decoding="async" draggable="false">
+            <div class="after"><img id="quiz-after" alt="" decoding="async" draggable="false"></div>
+            <div class="handle" aria-hidden="true"><span></span></div>
+            <span class="tag tag-before">1970</span>
+            <span class="tag tag-after">Aujourd’hui</span>
+            <input class="range" id="quiz-range" type="range" min="0" max="100" value="100" aria-label="Glisser pour comparer 1970 et aujourd’hui" disabled>
           </div>
+        </div>
+        <p class="quiz-q" id="quiz-q" role="status">Chargement de la photo…</p>
+        <p class="quiz-credit" id="quiz-credit"></p>
+        <div class="choices" id="quiz-choices"></div>
+        <div class="quiz-after" id="quiz-after-row" hidden>
+          <a class="go small" href="play/">Jouer sur la vraie carte →</a>
+          <button class="link-btn light" id="quiz-next" type="button">Une autre ↻</button>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="container">
-      <div class="footer-grid">
-        <div>
-          <a class="brand" href="./"><img src="assets/app-icon.png" alt="" width="36" height="36"><span>Paris GO</span></a>
-          <small>Application iPhone gratuite et open source pour retrouver les points de vue du concours «&nbsp;C’était Paris en 1970&nbsp;» et les rephotographier aujourd’hui.</small>
-        </div>
-        <ul class="footer-links">
-          <li><a href="support/">Assistance</a></li>
+  <footer class="footer">
+    <div class="footer-grid">
+      <div>
+        <a class="brand" href="./"><img src="assets/app-icon.png" alt="" width="30" height="30"><span>Paris&nbsp;GO</span></a>
+        <p>Projet indépendant et open source. Paris&nbsp;GO n’est ni éditée ni approuvée par la Ville de Paris, la BHVP ou le CAUE de Paris&nbsp;; elle accompagne leur démarche publique sans s’y substituer.</p>
+      </div>
+      <div>
+        <h3>Sur les épaules de</h3>
+        <p>Photographies de 1970&nbsp;: fonds «&nbsp;C’était Paris en 1970&nbsp;», Bibliothèque historique de la Ville de Paris. Photographies d’aujourd’hui et progression&nbsp;: Observatoire photo participatif des paysages parisiens (CAUE de Paris). Métadonnées&nbsp;: projet paris-1970. Projet ami&nbsp;: <a href="https://paris-1970-2026.legras.me/">le site de Cyrille Legras</a>. Cartes&nbsp;: © contributeurs OpenStreetMap, OpenMapTiles, OpenFreeMap.</p>
+      </div>
+      <div>
+        <h3>Liens</h3>
+        <ul>
+          <li><a href="sources/">Sources et crédits</a></li>
           <li><a href="confidentialite/">Confidentialité</a></li>
           <li><a href="conditions/">Conditions d’utilisation</a></li>
-          <li><a href="sources/">Sources et crédits</a></li>
-          <li><a href="https://github.com/Youplala/reprise">GitHub</a></li>
+          <li><a href="support/">Assistance</a></li>
+          <li><a href="https://github.com/Youplala/Paris-GO">GitHub</a></li>
         </ul>
       </div>
-      <p class="footer-meta">© 2026 Élie Brosset · Projet indépendant · Code sous licence MIT · Les contenus tiers conservent leurs droits</p>
     </div>
+    <p class="footer-meta">© 2026 Élie Brosset · Code sous licence MIT · Les photographies conservent les droits de leurs auteurs</p>
   </footer>
+
+  <dialog class="landing-viewer" id="landing-viewer" aria-labelledby="landing-viewer-title">
+    <div class="landing-viewer-head">
+      <h2 id="landing-viewer-title">1970 / aujourd’hui</h2>
+      <form method="dialog"><button class="ghost small" type="submit" autofocus>Fermer</button></form>
+    </div>
+    <div class="compare" id="landing-viewer-compare">
+      <img id="landing-viewer-before" alt="" decoding="async" draggable="false">
+      <div class="after"><img id="landing-viewer-after" alt="" decoding="async" draggable="false"></div>
+      <div class="handle" aria-hidden="true"><span></span></div>
+      <span class="tag tag-before">1970</span><span class="tag tag-after">Aujourd’hui</span>
+      <input class="range" id="landing-viewer-range" type="range" min="0" max="100" value="50" aria-label="Glisser pour comparer 1970 et aujourd’hui">
+    </div>
+    <p id="landing-viewer-credit"></p>
+  </dialog>
+  <script type="module" src="assets/site.js"></script>
 </body>
 </html>

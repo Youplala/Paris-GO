@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://youplala.github.io/reprise/sitemap.xml
+Sitemap: https://youplala.github.io/Paris-GO/sitemap.xml
