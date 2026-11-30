@@ -28,7 +28,7 @@ jest.mock('@/services/official-submission', () => ({
 }));
 jest.mock('react-native-webview', () => {
   const { forwardRef, useImperativeHandle, createElement } = require('react');
-  return { __esModule: true, default: forwardRef((props, ref) => {
+  return { __esModule: true, default: forwardRef(function MockWebView(props, ref) {
     useImperativeHandle(ref, () => ({ injectJavaScript: mockInject }));
     return createElement('mock-webview', props);
   }) };

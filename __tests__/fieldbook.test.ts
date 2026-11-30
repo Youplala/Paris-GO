@@ -6,7 +6,7 @@ import { authorizeOfficialCapture, isOfficialCaptureAuthorized } from '@/service
 import { getSavedCaptures, isSavedCaptureAuthorized, saveCapture } from '@/services/fieldbook';
 
 jest.mock('@react-native-async-storage/async-storage', () =>
-  require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
+  jest.requireActual('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
 
 jest.mock('expo-media-library', () => ({
