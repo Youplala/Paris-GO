@@ -1,5 +1,7 @@
 /* Paris GO — page d'accueil : paires avant/après, grille vivante, récit de l'app, mini-quiz.
    Données : assets/data/vitrine.json, généré par scripts/build-game-data.mjs depuis le snapshot. */
+import { renderMetrics } from './metrics.mjs';
+
 (() => {
   'use strict';
 
@@ -304,7 +306,8 @@
   fetch('assets/data/vitrine.json', { signal: AbortSignal.timeout(12000) })
     .then((r) => { if (!r.ok) throw new Error(String(r.status)); return r.json(); })
     .then((json) => {
-      if (!json.pairs?.length || !json.squares?.length) throw new Error('Vitrine incomplète');
+      renderMetrics(document, json?.metrics);
+      if (!json?.pairs?.length || !json.squares?.length) throw new Error('Vitrine incomplète');
       data = json;
       prefix = json.imagePrefix || prefix;
       showHero();
