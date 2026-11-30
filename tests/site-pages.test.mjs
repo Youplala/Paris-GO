@@ -60,11 +60,11 @@ test('la confidentialité décrit le traitement local et le dépôt tiers manuel
   assert.match(privacy, /La date et le GPS sont conservés séparément/);
   assert.match(privacy, /si votre version de Paris GO propose l’import/);
   assert.match(privacy, /JPEG, PNG et HEIC/);
-  assert.match(privacy, /masquez la localisation dans le sélecteur/);
+  assert.match(privacy, /sélecteur masque la localisation/);
   assert.match(privacy, /EXIF, XMP, IPTC et des commentaires/);
   assert.match(privacy, /profils de couleur ICC/);
   assert.match(privacy, /Nominatim.*geo\.api\.gouv\.fr/);
-  assert.match(privacy, /géocodage dès cette ouverture.*avant la validation/);
+  assert.match(privacy, /avant la validation.*géocodage dès l’ouverture/);
   assert.match(privacy, /sans notification push/);
   assert.match(privacy, /Photo refaite avec Paris GO/);
   assert.match(privacy, /confirmation de réception est distincte de la publication/);
