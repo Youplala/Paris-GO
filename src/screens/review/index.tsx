@@ -7,7 +7,6 @@ import {
   ActivityIndicator,
   Pressable,
   ScrollView,
-  Share,
   StyleSheet,
   Text,
   useWindowDimensions,
@@ -43,6 +42,9 @@ import { bhvpImageSource } from '@/services/bhvp-images';
 import type { CaptureLocation } from '@/services/review-status';
 import { formatContributorName } from '@/utils/community-stats';
 import { usePlaceName } from '@/hooks/use-place-name';
+import { useComparisonShare } from '@/hooks/use-comparison-share';
+import { shareReprise } from '@/services/share-reprise';
+import { archiveCredit, shareMessage } from '@/utils/share-message';
 
 export function ReviewScreen() {
   const router = useRouter();
@@ -95,6 +97,7 @@ export function ReviewScreen() {
   const [savedCapture, setSavedCapture] = useState<SavedCapture>();
   const { findDetail } = useStations();
   const placeName = usePlaceName();
+  const comparisonShare = useComparisonShare();
   // Relu à chaque retour sur la fiche : le formulaire officiel peut avoir changé le statut entre-temps.
   useFocusEffect(
     useCallback(() => {
@@ -215,11 +218,27 @@ export function ReviewScreen() {
     });
   };
 
-  const share = () =>
-    Share.share({
-      message: `J’ai retrouvé un point de vue de ${detail?.year ?? 1970} à Paris avec Paris GO.`,
-      url: savedCaptureUri ?? uri,
-    });
+  // La carte avant/après, un petit texte et le lien, d'un seul geste.
+  const share = () => {
+    const imageUri = savedCaptureUri ?? uri;
+    const beforeYear = detail?.year ?? 1970;
+    const message = shareMessage({ place: placeTitle, beforeYear, mine: true });
+    if (referenceImage && imageUri) {
+      void comparisonShare.share({
+        title: placeTitle,
+        before: referenceImage,
+        after: { uri: imageUri },
+        beforeYear,
+        afterYear: (savedCapture?.createdAt ?? new Date().toISOString()).slice(0, 4),
+        beforeCredit: archiveCredit(beforeYear, archiveAuthor),
+        afterCredit: 'Ma reprise · Paris GO',
+        message,
+        fallbackImageUri: imageUri,
+      });
+      return;
+    }
+    void shareReprise({ title: placeTitle, message, imageUri });
+  };
 
   // Si l'archive ne se charge pas (hors ligne), on n'attend pas la fête indéfiniment.
   const hasReference = Boolean(referenceImage);
@@ -279,6 +298,7 @@ export function ReviewScreen() {
 
   return (
     <View style={styles.screen}>
+      {comparisonShare.card}
       <ScrollView
         scrollEnabled={!comparisonActive}
         showsVerticalScrollIndicator={false}
