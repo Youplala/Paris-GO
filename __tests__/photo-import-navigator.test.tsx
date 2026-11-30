@@ -18,6 +18,7 @@ jest.mock('@/services/photo-import-session', () => {
   const actual = jest.requireActual('@/services/photo-import-session');
   return { ...actual, photoImportSession: {
     initialize: () => mockSession.initialize(), takeNavigation: () => mockSession.takeNavigation(),
+    dismissRecovery: () => mockSession.dismissRecovery(),
   } };
 });
 const mockRouter = { replace: jest.fn(), push: jest.fn() };
@@ -85,10 +86,12 @@ it('un résultat tardif après remontage ouvre une seule revue et garde GPS et o
 
 it('une intention pour une mission disparue revient à un accueil utilisable', async () => {
   session(JSON.stringify(intent));
+  const dismiss = jest.spyOn(mockSession, 'dismissRecovery');
   mockFindDetail.mockReturnValue(undefined);
   await mount();
   expect(mockRouter.replace).toHaveBeenCalledWith('/');
   expect(mockRouter.push).not.toHaveBeenCalled();
+  expect(dismiss).toHaveBeenCalledTimes(1);
 });
 
 it('annuler ne crée aucune revue ni sauvegarde et ne rouvre aucun écran', async () => {

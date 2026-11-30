@@ -23,6 +23,7 @@ export function PhotoImportNavigator() {
     const { stationId, frameIndex, source } = event.intent;
     // L'intention stockée n'accorde aucun droit à un fichier et ne crée aucune mission.
     if (!findDetail(stationId)) {
+      void photoImportSession.dismissRecovery();
       router.replace('/');
       return;
     }
