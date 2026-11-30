@@ -24,6 +24,46 @@ const exifAt = fixture.indexOf(Buffer.from('Exif\0\0'));
 const exifLength = fixture.readUInt16BE(exifAt - 2) - 8;
 const tiff = [...fixture.subarray(exifAt + 6, exifAt + 6 + exifLength)];
 
+const read = bytes => readImageExif({ size: bytes.length, read: (at, length) => bytes.subarray(at, at + length) });
+const infe = (id, type) => box('infe', [2, 0, 0, 0, ...be(id, 2), 0, 0, ...ascii(type), 0]);
+
+test('HEIC ImageIO à deux images : le seul EXIF secondaire ne localise pas le primaire sans GPS', () => {
+  // ImageIO : index 0 / pitm=1 sans GPS ; index 1 avec GPS ; cdsc Exif 3 → image 2.
+  const bytes = readFileSync(new URL('./fixtures/import-gps/secondary-gps.heic', import.meta.url));
+  assert.deepEqual(read(bytes), {});
+});
+
+function heif({ images = [1], primary = 1, exifs = [7], relations = [] } = {}) {
+  const data = [...be(0), ...tiff];
+  const ftyp = box('ftyp', ascii('heic0000heic'));
+  const info = box('iinf', [0, 0, 0, 0, ...be(images.length + exifs.length, 2), ...images.flatMap(id => infe(id, 'hvc1')), ...exifs.flatMap(id => infe(id, 'Exif'))]);
+  const location = offset => box('iloc', [0, 0, 0, 0, 0x44, 0, ...be(exifs.length, 2),
+    ...exifs.flatMap(id => [...be(id, 2), 0, 0, ...be(1, 2), ...be(offset), ...be(data.length)])]);
+  const refs = relations.length ? box('iref', [0, 0, 0, 0, ...relations.flatMap(([from, to]) =>
+    box('cdsc', [...be(from, 2), ...be(to.length, 2), ...to.flatMap(id => be(id, 2))]))]) : [];
+  const pitm = primary == null ? [] : box('pitm', [0, 0, 0, 0, ...be(primary, 2)]);
+  const meta = offset => box('meta', [0, 0, 0, 0, ...pitm, ...info, ...refs, ...location(offset)]);
+  return new Uint8Array([...ftyp, ...meta(ftyp.length + meta(0).length + 8), ...box('mdat', data)]);
+}
+
+test('HEIF : le cdsc doit désigner uniquement le primaire, même avec un seul EXIF', () => {
+  assert.deepEqual(read(heif({ relations: [[7, [1]]] })).coordinate, expected);
+  assert.deepEqual(read(heif({ images: [1, 2], relations: [[7, [2]]] })), {});
+  assert.deepEqual(read(heif({ images: [1, 2], relations: [[7, [1, 2]]] })), {});
+  assert.deepEqual(read(heif({ images: [1, 2], relations: [[7, [1]], [7, [2]]] })), {});
+  assert.deepEqual(read(heif({ images: [1, 2], exifs: [7, 8], relations: [[7, [1]], [8, [2]]] })).coordinate, expected);
+  assert.deepEqual(read(heif({ exifs: [7, 8], relations: [[7, [1]], [8, [1]]] })), {});
+  assert.deepEqual(read(heif({ primary: null, relations: [[7, [1]]] })), {});
+});
+
+test('HEIF sans cdsc : repli limité à une seule image et un seul EXIF, sans primaire contradictoire', () => {
+  assert.deepEqual(read(heif()).coordinate, expected);
+  assert.deepEqual(read(heif({ primary: null })).coordinate, expected);
+  assert.deepEqual(read(heif({ images: [1, 2] })), {});
+  assert.deepEqual(read(heif({ primary: 2 })), {});
+  assert.deepEqual(read(heif({ exifs: [7, 8] })), {});
+});
+
 test('saute de gros blocs de pixels/profils avant les métadonnées sans les lire', () => {
   const app2 = [255, 226, 255, 255, ...new Uint8Array(65533)];
   const jpeg = new Uint8Array([255, 216, ...app2, ...app2, ...app2, ...app2, ...fixture.subarray(2)]);
@@ -39,7 +79,7 @@ test('saute de gros blocs de pixels/profils avant les métadonnées sans les lir
 test('HEIF : lit les extents fichier/idat et refuse les références externes', () => {
   const data = [...be(0), ...tiff];
   const ftyp = box('ftyp', ascii('heic0000heic'));
-  const info = box('iinf', [0, 0, 0, 0, ...be(1, 2), ...box('infe', [2, 0, 0, 0, ...be(7, 2), 0, 0, ...ascii('Exif'), 0])]);
+  const info = box('iinf', [0, 0, 0, 0, ...be(2, 2), ...infe(1, 'hvc1'), ...infe(7, 'Exif')]);
   for (const method of [0, 1]) {
     for (const reference of [0, 1]) {
       // Deux extents contigus : la métadonnée n'est pas supposée être un seul bloc.

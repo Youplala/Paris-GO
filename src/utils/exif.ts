@@ -227,34 +227,62 @@ export function readImageExif(reader: ExifReader): ExifSummary {
     if (!info || !locations) return {};
     const infoVersion = read(info.start, 1)[0];
     if (infoVersion > 1) return {};
-    const exifIds = boxes(info.start + (infoVersion === 0 ? 6 : 8), info.end)
-      .filter(box => box.type === 'infe').flatMap(box => {
+    const itemBoxes = boxes(info.start + (infoVersion === 0 ? 6 : 8), info.end).filter(box => box.type === 'infe');
+    const items = itemBoxes.flatMap(box => {
         const bytes = read(box.start, Math.min(box.end - box.start, 16));
         const version = bytes[0];
         const idSize = version === 2 ? 2 : version === 3 ? 4 : 0;
-        return idSize && uint(bytes, 4 + idSize, 2) === 0 && text(bytes, 6 + idSize, 4) === 'Exif'
-          ? [uint(bytes, 4, idSize)] : [];
+        return idSize
+          ? [{ id: uint(bytes, 4, idSize), type: text(bytes, 6 + idSize, 4), protected: uint(bytes, 4 + idSize, 2) !== 0 }] : [];
       });
-    // S'il y a plusieurs profils, seule la métadonnée liée à l'image principale est recevable.
-    let exifId = exifIds.length === 1 ? exifIds[0] : undefined;
-    if (exifIds.length > 1) {
-      const primaryBox = children.find(box => box.type === 'pitm');
-      const references = children.find(box => box.type === 'iref');
-      if (!primaryBox || !references) return {};
+    if (items.length !== itemBoxes.length || new Set(items.map(item => item.id)).size !== items.length) return {};
+    const exifIds = items.filter(item => item.type === 'Exif' && !item.protected).map(item => item.id);
+    const imageTypes = ['hvc1', 'hev1', 'av01', 'jpeg', 'grid', 'iovl', 'iden', 'unci', 'j2k1', 'vvc1'];
+    const images = items.filter(item => imageTypes.includes(item.type));
+    const primaryBoxes = children.filter(box => box.type === 'pitm');
+    const referenceBoxes = children.filter(box => box.type === 'iref');
+    if (primaryBoxes.length > 1 || referenceBoxes.length > 1) return {};
+    let primaryId: number | undefined;
+    const [primaryBox] = primaryBoxes;
+    if (primaryBox) {
       const primary = read(primaryBox.start, primaryBox.end - primaryBox.start);
-      const primaryId = uint(primary, 4, primary[0] === 0 ? 2 : 4);
-      const refSize = read(references.start, 1)[0] === 0 ? 2 : 4;
-      const candidates = boxes(references.start + 4, references.end).filter(box => box.type === 'cdsc').flatMap(box => {
+      if (primary[0] > 1) return {};
+      primaryId = uint(primary, 4, primary[0] === 0 ? 2 : 4);
+      if (!images.some(item => item.id === primaryId && !item.protected)) return {};
+    }
+    let exifId: number | undefined;
+    const [references] = referenceBoxes;
+    const refVersion = references ? read(references.start, 1)[0] : undefined;
+    if (refVersion !== undefined && refVersion > 1) return {};
+    const descriptions = references ? boxes(references.start + 4, references.end).filter(box => box.type === 'cdsc') : [];
+    if (descriptions.length) {
+      // L'unicité d'un EXIF ne dit rien de son propriétaire : même dans ce cas, cdsc doit
+      // décrire exclusivement le pitm, sans deuxième cible ou autre profil concurrent.
+      if (primaryId === undefined) return {};
+      const refSize = refVersion === 0 ? 2 : 4;
+      const owners = new Map<number, Set<number>>();
+      for (const box of descriptions) {
         const bytes = read(box.start, box.end - box.start);
         const from = uint(bytes, 0, refSize);
         const count = uint(bytes, refSize, 2);
+        if (count === 0 || count > MAX_BOXES || bytes.length !== refSize + 2 + count * refSize) return {};
+        const targets = owners.get(from) ?? new Set<number>();
         for (let i = 0; i < count; i++) {
-          if (uint(bytes, refSize + 2 + i * refSize, refSize) === primaryId && exifIds.includes(from)) return [from];
+          targets.add(uint(bytes, refSize + 2 + i * refSize, refSize));
         }
-        return [];
-      });
-      if (candidates.length !== 1) return {};
+        owners.set(from, targets);
+      }
+      const primary = primaryId;
+      const candidates = exifIds.filter(id => owners.get(id)?.has(primary));
+      if (candidates.length !== 1 || owners.get(candidates[0])?.size !== 1) return {};
       exifId = candidates[0];
+    } else {
+      // Repli limité aux producteurs simples sans relation : exactement un item image et
+      // un EXIF. Plusieurs images, des items inconnus ou un primaire contradictoire exigent
+      // un placement manuel ; aucune attribution par simple unicité des métadonnées.
+      if (exifIds.length !== 1 || images.length !== 1 || images[0].protected || items.length !== 2) return {};
+      if (primaryId !== undefined && primaryId !== images[0].id) return {};
+      exifId = exifIds[0];
     }
     if (exifId === undefined) return {};
     const loc = read(locations.start, locations.end - locations.start);
