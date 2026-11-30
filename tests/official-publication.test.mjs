@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { awaitingActionLabel, capturePublicationStatus, contributionSummary, countPublicationStatuses, createPublicationMonitor, photosAwaitingAction, PUBLICATION_LABELS } from '../src/services/official-publication.ts';
+import { awaitingActionLabel, awaitingActionReminder, capturePublicationStatus, contributionSummary, countPublicationStatuses, createPublicationMonitor, photosAwaitingAction, PUBLICATION_LABELS } from '../src/services/official-publication.ts';
 
 const capture = { id: 'local-1', simulated: false, officialSubmission: 'confirmed', officialSubmissionId: '1abc' };
 const photo = { id: '1abc', hasRecapture: true, recaptureImage: 'public.jpg' };
@@ -85,4 +85,10 @@ test('« à contribuer » n’apparaît dans le résumé que sur demande', () =>
   const counts = { draft: 2, uncertain: 0, received: 1, published: 0 };
   assert.deepEqual(contributionSummary(counts).map(item => item.status), ['received']);
   assert.deepEqual(contributionSummary(counts, { includeDraft: true }).map(item => item.status), ['received', 'draft']);
+});
+
+test('le rappel de l’accueil met le dépôt à vérifier en titre, les photos à contribuer dessous', () => {
+  assert.deepEqual(awaitingActionReminder({ draft: 2, uncertain: 1, received: 0, published: 0 }), { title: '1 dépôt à vérifier', detail: 'Et 2 photos à contribuer' });
+  assert.deepEqual(awaitingActionReminder({ draft: 0, uncertain: 2, received: 0, published: 0 }), { title: '2 dépôts à vérifier', detail: 'Avant tout nouvel envoi' });
+  assert.deepEqual(awaitingActionReminder({ draft: 1, uncertain: 0, received: 3, published: 0 }), { title: '1 photo à contribuer', detail: 'Les envoyer à l’Observatoire' });
 });

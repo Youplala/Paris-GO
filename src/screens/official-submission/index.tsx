@@ -834,7 +834,7 @@ export function OfficialSubmissionScreen() {
           <View style={styles.errorState}>
             <Text style={styles.errorTitle}>Un envoi a déjà été tenté</Text>
             <Text style={styles.errorText}>Sa confirmation n’a pas été reçue. Vérifiez auprès de l’Observatoire avant de renvoyer cette photo pour éviter un doublon.</Text>
-            <PrimaryButton label="Revenir au carnet" onPress={() => router.back()} />
+            <PrimaryButton label="Revenir à Mes photos" onPress={() => router.back()} />
             <Pressable accessibilityRole="button" onPress={() => Alert.alert(
               'Éviter un doublon',
               'Ne recommencez que si vous avez vérifié que l’Observatoire n’a pas reçu cette contribution.',

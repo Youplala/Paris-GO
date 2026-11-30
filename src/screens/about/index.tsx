@@ -1,6 +1,6 @@
 import { Image } from 'expo-image';
 import { SymbolView } from '@/components/symbol';
-import { Alert, Linking, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Linking, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 
 import { ScreenHeader } from '@/components/ui/screen-header';
@@ -33,7 +33,8 @@ export function AboutScreen() {
   const router = useRouter();
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="À propos" variant="sheet" safeTop={false} onClose={() => router.back()} />
+      {/* Feuille sous iOS (elle commence sous l'encoche) ; plein écran sous Android, sous la barre d'état. */}
+      <ScreenHeader title="À propos" variant="sheet" safeTop={Platform.OS !== 'ios'} onClose={() => router.back()} />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         <View style={styles.story}>
           <View style={styles.author}>

@@ -37,7 +37,7 @@ import {
 
 import { useAlbums } from '@/hooks/use-albums';
 import { usePhotosAwaitingAction } from '@/hooks/use-photos-awaiting';
-import { awaitingActionLabel } from '@/services/official-publication';
+import { awaitingActionLabel, awaitingActionReminder } from '@/services/official-publication';
 import { useUserLocation } from '@/hooks/use-user-location';
 import { useStations } from '@/providers/stations-provider';
 
@@ -89,6 +89,7 @@ export function HomeScreen() {
   const [mission, ...others] = nearby;
   const { albums, titleFor } = useAlbums();
   const awaiting = usePhotosAwaitingAction();
+  const reminder = awaitingActionReminder(awaiting.counts);
   const { width } = useWindowDimensions();
   const albumCardWidth = albums.length > 1 ? Math.min(300, width - 80) : width - Spacing.three * 2;
   const lastMonth = stats.monthlyActivity[stats.monthlyActivity.length - 1];
@@ -183,10 +184,8 @@ export function HomeScreen() {
                 />
               </View>
               <View style={styles.progressCopy}>
-                <Text style={styles.awaitingLabel}>{awaitingActionLabel(awaiting.counts)}</Text>
-                <Text style={styles.progressHint}>
-                  {awaiting.counts.uncertain ? 'Vérifiez avant tout nouvel envoi' : 'Les envoyer à l’Observatoire'}
-                </Text>
+                <Text style={styles.awaitingLabel} numberOfLines={1}>{reminder.title}</Text>
+                <Text style={styles.progressHint} numberOfLines={1}>{reminder.detail}</Text>
               </View>
               <SymbolView name="chevron.right" size={14} tintColor={Palette.inkSoft} />
             </Pressable>

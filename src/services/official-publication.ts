@@ -87,6 +87,21 @@ export function awaitingActionLabel(counts: Record<CapturePublicationStatus, num
   return parts.join(' · ');
 }
 
+/**
+ * Le rappel de l'accueil en deux lignes courtes : le plus urgent en titre (un dépôt à vérifier
+ * passe avant les photos à contribuer), le reste en sous-titre.
+ */
+export function awaitingActionReminder(counts: Record<CapturePublicationStatus, number>) {
+  const photos = `${counts.draft} ${counts.draft > 1 ? 'photos' : 'photo'} à contribuer`;
+  if (counts.uncertain) {
+    return {
+      title: `${counts.uncertain} ${counts.uncertain > 1 ? 'dépôts' : 'dépôt'} à vérifier`,
+      detail: counts.draft ? `Et ${photos}` : 'Avant tout nouvel envoi',
+    };
+  }
+  return { title: photos, detail: 'Les envoyer à l’Observatoire' };
+}
+
 /** Vérifie uniquement les identifiants du relevé public ; aucune identité ni photo envoyée. */
 export function createPublicationMonitor(dependencies: {
   list: () => Promise<SavedCapture[]>;
