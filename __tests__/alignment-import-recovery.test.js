@@ -1,6 +1,6 @@
 import React from 'react';
 import { act, create } from 'react-test-renderer';
-import { Text } from 'react-native';
+import { BackHandler, Text } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 let mockParams;
@@ -28,7 +28,7 @@ beforeEach(() => {
   mockState.phase = 'idle';
   jest.clearAllMocks();
 });
-afterEach(async () => { if (renderer) await act(async () => renderer.unmount()); renderer = undefined; });
+afterEach(async () => { if (renderer) await act(async () => renderer.unmount()); renderer = undefined; jest.restoreAllMocks(); });
 const texts = () => renderer.root.findAllByType(Text).map(node => [].concat(node.props.children).join(''));
 const button = label => renderer.root.findAll(node => typeof node.props.onPress === 'function'
   && node.findAllByType(Text).some(text => text.props.children === label))[0];
@@ -54,4 +54,22 @@ it('continuer sans importer et fermer restent possibles sans nouvelle sélection
     && typeof node.props.onPress === 'function')[0];
   await act(async () => close.props.onPress());
   expect(mockRouter.replace).toHaveBeenCalledWith('/');
+});
+
+it('Retour ne termine pas le viseur pendant le lancement du sélecteur', async () => {
+  let back;
+  const remove = jest.fn();
+  jest.spyOn(BackHandler, 'addEventListener').mockImplementation((event, callback) => {
+    back = callback;
+    return { remove };
+  });
+  mockState.phase = 'picking';
+  await open();
+  expect(back()).toBe(true);
+  const close = renderer.root.findAll(node => node.props.accessibilityLabel === 'Fermer le viseur'
+    && typeof node.props.onPress === 'function')[0];
+  await act(async () => close.props.onPress());
+  expect(mockRouter.replace).not.toHaveBeenCalled();
+  await act(async () => renderer.unmount()); renderer = undefined;
+  expect(remove).toHaveBeenCalled();
 });
