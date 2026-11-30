@@ -44,6 +44,8 @@ import { useCameraLenses } from '@/hooks/use-camera-lenses';
 import { useImageAspectRatio } from '@/hooks/use-image-aspect-ratio';
 import { useStationDetail } from '@/hooks/use-station-detail';
 import { readGrantedCaptureLocation } from '@/services/capture-location';
+import { importPhoto, type ImportSource } from '@/services/photo-import';
+import { useActionMenu } from '@/components/action-menu';
 import {
   historicalReferenceForFrame,
   referenceUriOf,
@@ -106,6 +108,7 @@ function centeredCropForAspectRatio(width: number, height: number, aspectRatio: 
 
 export function AlignmentScreen() {
   const router = useRouter();
+  const importMenu = useActionMenu();
   const isFocused = useIsFocused();
   const insets = useSafeAreaInsets();
   const cameraRef = useRef<CameraView>(null);
@@ -419,6 +422,53 @@ export function AlignmentScreen() {
     }
   };
 
+  // Une photo déjà prise (appareil photo, photothèque, fichiers) suit le même chemin qu'une prise.
+  const importFrom = async (source: ImportSource) => {
+    if (!referenceImage || referenceImageFailed) {
+      setCaptureError(
+        archiveImagesLoading
+          ? 'La photographie historique se charge encore.'
+          : 'La photographie historique est indisponible. Revenez au secteur puis réessayez.',
+      );
+      return;
+    }
+    setCaptureError(undefined);
+    try {
+      const picked = await importPhoto(source);
+      if (!picked) return;
+      setCapturing(true);
+      authorizeOfficialCapture(id ?? '', picked.uri);
+      void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+      router.push({
+        pathname: '/capture-review',
+        params: {
+          id: id ?? '',
+          frame: String(frameIndex),
+          referenceUri: referenceUriOf(referenceImage) ?? '',
+          uri: picked.uri,
+          simulated: '0',
+          imported: '1',
+          takenAt: picked.takenAt ?? '',
+          // La position du téléphone maintenant ne dit rien de l'endroit de la photo.
+          latitude: '',
+          longitude: '',
+          locationPrecision: '',
+        },
+      });
+    } catch {
+      setCaptureError('Cette image n’a pas pu être importée. Essayez-en une autre.');
+    } finally {
+      setCapturing(false);
+    }
+  };
+  const openImport = () => {
+    void Haptics.selectionAsync();
+    importMenu.open('Importer une photo', [
+      { label: 'Photothèque', run: () => void importFrom('library') },
+      { label: 'Fichiers', run: () => void importFrom('files') },
+    ]);
+  };
+
   const shutterDisabled =
     capturing ||
     !referenceImage ||
@@ -467,12 +517,23 @@ export function AlignmentScreen() {
               style={styles.permissionButton}
             />
           ) : null}
+          {!permissionLoading ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Importer une photo déjà prise"
+              onPress={openImport}
+              style={({ pressed }) => [styles.permissionImport, pressed && styles.pressed]}>
+              <SymbolView name="photo.on.rectangle" size={16} tintColor={Palette.brass} />
+              <Text style={styles.permissionImportText}>Importer une photo déjà prise</Text>
+            </Pressable>
+          ) : null}
           {captureError ? (
             <Text accessibilityLiveRegion="polite" style={styles.permissionError}>
               {captureError}
             </Text>
           ) : null}
         </View>
+        {importMenu.element}
       </SafeAreaView>
     );
   }
@@ -529,6 +590,17 @@ export function AlignmentScreen() {
         size={18}
         tintColor={archiveVisible ? Palette.white : Palette.blueDeep}
       />
+    </Pressable>
+  );
+  const importButton = (
+    <Pressable
+      accessibilityLabel="Importer une photo"
+      accessibilityHint="Choisir une photo dans la photothèque ou les fichiers"
+      accessibilityRole="button"
+      disabled={capturing}
+      onPress={openImport}
+      style={({ pressed }) => [styles.roundButton, pressed && styles.pressed]}>
+      <SymbolView name="photo.on.rectangle" size={18} tintColor={Palette.white} />
     </Pressable>
   );
   const shutter = (
@@ -820,6 +892,7 @@ export function AlignmentScreen() {
               {archiveToggle}
               {shutter}
               {lensPicker}
+              {importButton}
             </View>
           </View>
         </>
@@ -853,11 +926,15 @@ export function AlignmentScreen() {
             <View style={styles.captureRow}>
               <View style={styles.captureSide}>{lensPicker}</View>
               {shutter}
-              <View style={[styles.captureSide, styles.captureSideEnd]}>{archiveToggle}</View>
+              <View style={[styles.captureSide, styles.captureSideEnd, styles.captureSideRow]}>
+                {archiveToggle}
+                {importButton}
+              </View>
             </View>
           </View>
         </>
       )}
+      {importMenu.element}
     </View>
   );
 }
@@ -1095,6 +1172,26 @@ const styles = StyleSheet.create({
   },
   captureSideEnd: {
     alignItems: 'flex-end',
+  },
+  captureSideRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-end',
+    gap: Spacing.two,
+  },
+  permissionImport: {
+    minHeight: 44,
+    marginTop: Spacing.two,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.one,
+  },
+  permissionImportText: {
+    ...Typography.body,
+    color: Palette.brass,
+    fontFamily: Fonts.sans,
+    fontWeight: '700',
   },
   leftRail: {
     position: 'absolute',

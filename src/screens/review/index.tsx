@@ -63,6 +63,8 @@ export function ReviewScreen() {
     currentSaved,
     currentPreparation,
     referencePreparation,
+    imported,
+    takenAt,
   } = useLocalSearchParams<{
     id: string;
     frame?: string;
@@ -78,7 +80,11 @@ export function ReviewScreen() {
     currentSaved?: string;
     currentPreparation?: string;
     referencePreparation?: string;
+    /** '1' : photo importée (photothèque, fichiers) plutôt que prise dans le viseur. */
+    imported?: string;
+    takenAt?: string;
   }>();
+  const isImported = imported === '1';
   const { detail } = useStationDetail(id);
   const [saved, setSaved] = useState(resumed === '1');
   const [inLibrary, setInLibrary] = useState(currentSaved === '1');
@@ -175,6 +181,7 @@ export function ReviewScreen() {
           ? { latitude: captureLocation.latitude, longitude: captureLocation.longitude }
           : undefined,
         locationPrecision: captureLocation?.precision,
+        takenAt: takenAt || undefined,
       }, { library: false });
       setFreshCapture(capture);
       setInLibrary(savedToLibrary);
@@ -229,7 +236,7 @@ export function ReviewScreen() {
         before: referenceImage,
         after: { uri: imageUri },
         beforeYear,
-        afterYear: (savedCapture?.createdAt ?? new Date().toISOString()).slice(0, 4),
+        afterYear: captureYear,
         beforeCredit: archiveCredit(beforeYear, archiveAuthor),
         afterCredit: 'Ma reprise · Paris GO',
         message,
@@ -253,7 +260,9 @@ export function ReviewScreen() {
   const archiveAuthor = archiveMetadata?.author && !/non identifi/i.test(archiveMetadata.author)
     ? formatContributorName(archiveMetadata.author)
     : undefined;
-  const yearsApart = 2026 - (detail?.year ?? 1970);
+  // L'année de la photo : celle de sa prise pour une photo importée, sinon celle d'aujourd'hui.
+  const captureYear = Number(((savedCapture ?? freshCapture)?.createdAt ?? takenAt ?? '').slice(0, 4)) || new Date().getFullYear();
+  const yearsApart = captureYear - (detail?.year ?? 1970);
   // La fête n'a lieu qu'une fois, juste après la prise de vue ; jamais en rouvrant Mes photos.
   const celebrate = resumed !== '1' && !celebrationDone;
 
@@ -276,12 +285,13 @@ export function ReviewScreen() {
   // Puis la copie facultative dans Photos, une fois l'animation terminée.
   const libraryAsked = useRef(false);
   useEffect(() => {
-    if (celebrate || !freshCapture || isSimulated || libraryAsked.current) return;
+    // Une photo importée vient déjà de la photothèque ou des fichiers : pas de doublon dans Photos.
+    if (celebrate || !freshCapture || isSimulated || isImported || libraryAsked.current) return;
     libraryAsked.current = true;
     void addCaptureToLibrary(freshCapture)
       .then(({ savedToLibrary }) => setInLibrary(savedToLibrary))
       .catch(() => undefined);
-  }, [celebrate, freshCapture, isSimulated]);
+  }, [celebrate, freshCapture, isSimulated, isImported]);
 
   // « Refaire » remplace la prise : sans cela, chaque essai laisserait un doublon dans Mes photos.
   const retake = () => {
@@ -310,7 +320,7 @@ export function ReviewScreen() {
               before={referenceImage}
               after={currentImage}
               beforeLabel={String(detail?.year ?? 1970)}
-              afterLabel={isSimulated ? 'DÉMO' : '2026'}
+              afterLabel={isSimulated ? 'DÉMO' : String(captureYear)}
               borderRadius={0}
               height={Math.round(windowHeight * 0.52)}
               labelsPosition="bottom"
@@ -395,7 +405,7 @@ export function ReviewScreen() {
               onPress={retake}
               style={({ pressed }) => [styles.secondaryAction, pressed && styles.pressed]}>
               <SymbolView name="camera.rotate" size={17} tintColor={Palette.parisBlue} />
-              <Text style={styles.retakeText}>Refaire la photo</Text>
+              <Text style={styles.retakeText}>{isImported ? 'Choisir une autre photo' : 'Refaire la photo'}</Text>
             </Pressable>
           </View>
         </View>
@@ -405,7 +415,7 @@ export function ReviewScreen() {
           before={referenceImage}
           after={currentImage}
           fromYear={detail?.year ?? 1970}
-          toYear={2026}
+          toYear={captureYear}
           place={placeTitle}
           onDone={() => setCelebrationDone(true)}
         />

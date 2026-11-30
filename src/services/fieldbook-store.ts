@@ -35,7 +35,17 @@ export type NewCapture = Omit<
   'schemaVersion' | 'id' | 'createdAt' | 'assetId' | 'preparation'
 > & {
   preparation?: CapturePreparation;
+  /** Photo importée : sa date de prise (métadonnées), qui devient `createdAt`. */
+  takenAt?: string;
 };
+
+/** La date retenue pour une photo : celle de la prise si elle est plausible, sinon l'enregistrement. */
+export function captureDate(takenAt: string | undefined, savedAt: Date): Date {
+  const taken = takenAt ? new Date(takenAt) : undefined;
+  if (!taken || Number.isNaN(taken.getTime())) return savedAt;
+  if (taken.getTime() > savedAt.getTime() || taken.getFullYear() < 1990) return savedAt;
+  return taken;
+}
 
 type StorageAdapter = {
   getItem: (key: string) => Promise<string | null>;
@@ -188,9 +198,11 @@ export function createFieldbookStore({ storage, files, now = () => new Date() }:
     return sorted;
   };
 
-  const save = async (input: NewCapture): Promise<SavedCapture> => {
-    const createdAt = now();
-    const id = `${input.stationId}-${createdAt.getTime()}`;
+  const save = async ({ takenAt, ...input }: NewCapture): Promise<SavedCapture> => {
+    const savedAt = now();
+    // L'identifiant suit l'enregistrement : deux imports d'une même photo restent distincts.
+    const id = `${input.stationId}-${savedAt.getTime()}`;
+    const createdAt = captureDate(takenAt, savedAt);
     const current = await list();
     let durableUri: string | undefined;
 

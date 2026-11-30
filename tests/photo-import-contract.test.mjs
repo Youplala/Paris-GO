@@ -1,0 +1,29 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+
+const read = (path) => readFile(new URL(`../${path}`, import.meta.url), 'utf8');
+
+test('le viseur propose d’importer une photo, y compris sans caméra', async () => {
+  const source = await read('src/screens/alignment/index.tsx');
+  assert.match(source, /accessibilityLabel="Importer une photo"/);
+  assert.match(source, /Importer une photo déjà prise/);
+  assert.match(source, /label: 'Photothèque'/);
+  assert.match(source, /label: 'Fichiers'/);
+  // Une photo importée est autorisée pour le dépôt comme une prise, sans la position du téléphone.
+  assert.match(source, /authorizeOfficialCapture\(id \?\? '', picked\.uri\)/);
+  assert.match(source, /imported: '1'/);
+});
+
+test('une photo importée n’est pas recopiée dans Photos', async () => {
+  const review = await read('src/screens/review/index.tsx');
+  assert.match(review, /isSimulated \|\| isImported \|\| libraryAsked\.current/);
+});
+
+test('aucun accès complet à la photothèque n’est demandé', async () => {
+  const app = JSON.parse(await read('app.json'));
+  const picker = app.expo.plugins.find((plugin) => Array.isArray(plugin) && plugin[0] === 'expo-image-picker');
+  assert.equal(picker[1].photosPermission, false);
+  assert.equal(picker[1].microphonePermission, false);
+  assert.ok(app.expo.android.blockedPermissions.includes('android.permission.READ_MEDIA_IMAGES'));
+});

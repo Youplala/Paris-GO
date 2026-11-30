@@ -243,3 +243,22 @@ test('expose des états de rendu explicites pour un carnet vide ou rempli', asyn
   assert.equal(filled.kind, 'filled');
   assert.equal(filled.count, 1);
 });
+
+test('une photo importée garde sa date de prise, mais un identifiant propre à l’import', async () => {
+  const { store } = setup();
+  const capture = await store.save({
+    stationId: '1', frameIndex: 0, imageUri: 'file:///cache/legacy.jpg', simulated: false,
+    takenAt: '2025-05-12T12:03:22.000Z',
+  });
+  assert.equal(capture.createdAt, '2025-05-12T12:03:22.000Z');
+  assert.equal(capture.id, `1-${Date.parse('2026-08-11T17:00:00.000Z')}`);
+  assert.equal('takenAt' in capture, false);
+});
+
+test('une date de prise future ou absurde est ignorée', async () => {
+  const { store } = setup();
+  const future = await store.save({ stationId: '1', frameIndex: 0, imageUri: 'file:///cache/legacy.jpg', simulated: false, takenAt: '2030-01-01T00:00:00.000Z' });
+  assert.equal(future.createdAt, '2026-08-11T17:00:00.000Z');
+  const old = await store.save({ stationId: '2', frameIndex: 0, imageUri: 'file:///cache/legacy.jpg', simulated: false, takenAt: '1970:01:01' });
+  assert.equal(old.createdAt, '2026-08-11T17:00:00.000Z');
+});

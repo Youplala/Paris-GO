@@ -18,7 +18,11 @@ Avec votre autorisation, l’application utilise :
   exclusivement les vôtres ; vous pouvez les modifier avant tout envoi ;
 - la caméra, pour prendre une photographie ;
 - l’orientation du téléphone, pour faciliter le cadrage ;
-- la photothèque en ajout uniquement, pour enregistrer les photographies que vous créez.
+- la photothèque en ajout uniquement, pour enregistrer les photographies que vous créez ;
+- une photo que vous choisissez vous-même dans le sélecteur du système (photothèque ou fichiers),
+  si vous préférez importer une photo déjà prise. Paris GO ne reçoit que cette photo, sans accès
+  au reste de votre photothèque ; il en garde une copie ré-encodée, sans ses métadonnées de
+  position, et n’en lit que la date de prise.
 
 Votre carnet de prises de vue, les réglages de cadrage et les encouragements du prototype sont
 conservés localement sur votre appareil. Si vous choisissez de mémoriser vos informations de
