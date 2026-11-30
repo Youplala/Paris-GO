@@ -48,6 +48,139 @@ function setup(initial = null) {
   return { copied, files, storage, getValue: () => value, removed, store };
 }
 
+const deferred = () => {
+  let resolve;
+  const promise = new Promise(done => { resolve = done; });
+  return { promise, resolve };
+};
+const turn = () => new Promise(resolve => setImmediate(resolve));
+
+test('deux sauvegardes concurrentes au même instant gardent des identifiants et fichiers distincts', async () => {
+  const { store } = setup();
+  const [first, second] = await Promise.all(['one', 'two'].map(name => store.save({
+    stationId: 'same', frameIndex: 0, imageUri: `file:///cache/${name}.jpg`, simulated: false,
+  })));
+  assert.notEqual(first.id, second.id);
+  assert.notEqual(first.imageUri, second.imageUri);
+  assert.equal((await store.list()).length, 2);
+});
+
+test('save concurrent conserve le reçu exact et la notification d’une autre photo', async () => {
+  const { store, files } = setup();
+  const existing = await store.save({ stationId: 'existing', frameIndex: 0, imageUri: 'file:///cache/legacy.jpg', simulated: false });
+  await store.update(existing.id, { officialSubmission: 'uncertain' });
+  const copy = files.copyToDocuments, entered = deferred(), release = deferred();
+  files.copyToDocuments = async (...args) => { entered.resolve(); await release.promise; return copy(...args); };
+  const saving = store.save({ stationId: 'new', frameIndex: 0, imageUri: 'file:///cache/new.jpg', simulated: false });
+  await entered.promise;
+  const receipt = store.update(existing.id, { officialSubmission: 'confirmed', officialSubmissionId: 'public-123' });
+  const notified = store.update(existing.id, { officialPublicationNotified: true }, 'public-123');
+  await turn();
+  release.resolve();
+  await Promise.all([saving, receipt, notified]);
+  const rows = await store.list();
+  assert.equal(rows.length, 2);
+  const restored = rows.find(row => row.id === existing.id);
+  assert.equal(restored.officialSubmission, 'confirmed');
+  assert.equal(restored.officialSubmissionId, 'public-123');
+  assert.equal(restored.officialPublicationNotified, true);
+});
+
+test('save concurrent ne réintroduit pas une carte supprimée dans le JSON persistant', async () => {
+  const { store, files, getValue } = setup();
+  const existing = await store.save({ stationId: 'existing', frameIndex: 0, imageUri: 'file:///cache/legacy.jpg', simulated: false });
+  const copy = files.copyToDocuments, entered = deferred(), release = deferred();
+  files.copyToDocuments = async (...args) => { entered.resolve(); await release.promise; return copy(...args); };
+  const saving = store.save({ stationId: 'new', frameIndex: 0, imageUri: 'file:///cache/new.jpg', simulated: false });
+  await entered.promise;
+  const removing = store.remove(existing.id);
+  await turn();
+  release.resolve();
+  await Promise.all([saving, removing]);
+  assert.equal(JSON.parse(getValue()).some(row => row.id === existing.id), false);
+  assert.equal((await store.list()).length, 1);
+});
+
+test('une suppression échouée restaure la carte avant la notification concurrente', async () => {
+  const { store, files } = setup();
+  const existing = await store.save({ stationId: 'existing', frameIndex: 0, imageUri: 'file:///cache/legacy.jpg', simulated: false });
+  await store.update(existing.id, { officialSubmission: 'confirmed', officialSubmissionId: 'public-123' });
+  const entered = deferred(), release = deferred();
+  files.remove = async () => { entered.resolve(); await release.promise; throw new Error('disk-error'); };
+  const removing = store.remove(existing.id);
+  const failed = assert.rejects(removing, /disk-error/);
+  await entered.promise;
+  const notified = store.update(existing.id, { officialPublicationNotified: true }, 'public-123');
+  await turn();
+  release.resolve();
+  await failed;
+  assert.equal(Boolean(await notified), true);
+  const [restored] = await store.list();
+  assert.equal(restored.officialPublicationNotified, true);
+  assert.equal(restored.officialSubmissionId, 'public-123');
+});
+
+test('la migration list et une sauvegarde concurrente gardent les deux cartes sans recopier la migration', async () => {
+  const { store, files, copied } = setup(JSON.stringify([{
+    id: 'legacy', stationId: 'legacy', frame: 0, imageUri: 'file:///cache/legacy.jpg', simulated: false,
+    createdAt: '2024-05-12T12:03:22.000Z',
+  }]));
+  const copy = files.copyToDocuments, entered = deferred(), release = deferred();
+  let first = true;
+  files.copyToDocuments = async (...args) => {
+    if (first) { first = false; entered.resolve(); await release.promise; }
+    return copy(...args);
+  };
+  const listing = store.list();
+  await entered.promise;
+  const saving = store.save({ stationId: 'new', frameIndex: 0, imageUri: 'file:///cache/new.jpg', simulated: false });
+  await turn();
+  release.resolve();
+  await Promise.all([listing, saving]);
+  assert.equal((await store.list()).length, 2);
+  assert.equal(copied.filter(uri => uri === 'file:///cache/legacy.jpg').length, 1);
+});
+
+test('le nettoyage list ne peut pas écraser un reçu concurrent avec son ancien instantané', async () => {
+  const capture = { schemaVersion: 2, id: 'existing', stationId: 'existing', frameIndex: 0, simulated: false,
+    imageUri: 'file:///cache/legacy.jpg', officialSubmission: 'uncertain', createdAt: '2024-05-12T12:03:22.000Z' };
+  const { store, storage } = setup(JSON.stringify([capture, { ...capture, id: 'missing', imageUri: 'file:///missing.jpg' }]));
+  const write = storage.setItem, entered = deferred(), release = deferred();
+  let first = true;
+  storage.setItem = async (...args) => {
+    if (first) { first = false; entered.resolve(); await release.promise; }
+    return write(...args);
+  };
+  const listing = store.list();
+  await entered.promise;
+  const receipt = store.update(capture.id, { officialSubmission: 'confirmed', officialSubmissionId: 'public-123' });
+  await turn();
+  release.resolve();
+  await Promise.all([listing, receipt]);
+  const rows = await store.list();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].officialSubmissionId, 'public-123');
+});
+
+test('une sauvegarde échouée nettoie sa copie et ne bloque pas les mutations suivantes', async () => {
+  const { store, files, storage, removed } = setup();
+  const existing = await store.save({ stationId: 'existing', frameIndex: 0, imageUri: 'file:///cache/legacy.jpg', simulated: false });
+  const write = storage.setItem;
+  storage.setItem = async (key, value) => {
+    if (JSON.parse(value).some(row => row.stationId === 'fail')) throw new Error('write-failed');
+    return write(key, value);
+  };
+  const failing = store.save({ stationId: 'fail', frameIndex: 0, imageUri: 'file:///cache/new.jpg', simulated: false });
+  const rejected = assert.rejects(failing, /write-failed/);
+  const receipt = store.update(existing.id, { officialSubmission: 'confirmed', officialSubmissionId: 'public-123' });
+  await Promise.all([rejected, receipt]);
+  const rows = await store.list();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].officialSubmissionId, 'public-123');
+  assert.equal(removed.length, 1);
+  assert.equal(await files.exists(removed[0]), false);
+});
+
 test('le carnet conserve le résultat incertain puis confirmé après relecture et préparation des photos', async () => {
   const { store } = setup();
   const capture = await store.save({ stationId: '1', frameIndex: 0, imageUri: 'file:///cache/legacy.jpg', simulated: false });
