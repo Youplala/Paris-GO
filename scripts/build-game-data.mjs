@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 /**
  * Génère les données publiques du site à partir du snapshot :
- * - site/play/photos.json : les manches du jeu, uniquement les reprises publiées dont la
- *   position est exacte et qui ont une photo de 1970 et une photo d'aujourd'hui ;
+ * - site/play/photos.json : les reprises publiées avec une position exacte et les
+ *   missions terrain, réservées à des archives de carrés sans reprise publiée ;
  * - site/assets/data/vitrine.json : chiffres, grille de progression et quelques paires
  *   avant/après pour la page d'accueil.
  *
@@ -19,6 +19,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const source = path.join(root, 'assets/data/observatoire-snapshot.json');
 const target = path.join(root, 'site/play/photos.json');
 const vitrineTarget = path.join(root, 'site/assets/data/vitrine.json');
+const missionSource = path.join(root, 'scripts/data/parisdle-mission-archives.json');
 
 const IMAGE_PREFIX = 'https://i0.wp.com/';
 
@@ -42,7 +43,64 @@ export function publicName(name, fallback = '') {
   return formatContributorName(raw);
 }
 
-export function buildGameData(snapshot) {
+// Only checked thumbnails from the BHVP viewer. The site links to the source instead of storing copies.
+const BHVP_ORIGIN = 'https://bibliotheques-specialisees.paris.fr';
+const BHVP_HOST = new URL(BHVP_ORIGIN).hostname;
+const BHVP_THUMBNAIL = /^\/in\/dz\/thumb\/(?:256|512)\/[A-Za-z0-9_/-]+\.jpg$/;
+const BHVP_ARK = /^\/ark:\/73873\/[A-Z0-9-]+\/([AB]\d+)\/(v\d+)$/i;
+
+function officialSquare(square) {
+  const b = square.bounds;
+  return !square.approximateBounds && Array.isArray(b) && b.length === 4 && b.every(Number.isFinite)
+    && b[0] < b[2] && b[1] < b[3];
+}
+
+function missionFrame(archive, refs, source) {
+  let index = 0;
+  for (const [fondsIndex, document, views, metadataIndex] of refs) {
+    const fonds = archive.fonds[fondsIndex];
+    if (!fonds) continue;
+    const numbers = Array.isArray(views) ? views : Array.from({ length: views }, (_, i) => i + 1);
+    for (const view of numbers) {
+      const link = archive.urlTemplate.replace('{fonds}', fonds).replace('{document}', document)
+        .replace('{view}', String(view).padStart(archive.viewPadding, '0'));
+      if (link === source) return { index, metadata: archive.metadata?.[metadataIndex] };
+      index++;
+    }
+  }
+  return null;
+}
+
+export function buildMissions(snapshot, archives) {
+  const squares = new Map((snapshot.squares ?? []).filter(officialSquare).map((square) => [square.id, square]));
+  const missions = [];
+  for (const archive of archives) {
+    const square = squares.get(archive.squareId);
+    if (!square || square.recaptureCount !== 0 || !BHVP_THUMBNAIL.test(archive.image)) continue;
+    if (!Number.isInteger(archive.arr) || archive.arr < 1 || archive.arr > 20) continue;
+    const match = BHVP_ARK.exec(archive.ark);
+    if (!match) continue;
+    const source = BHVP_ORIGIN + archive.ark;
+    const frame = missionFrame(snapshot.archive, square.refs, source);
+    if (!frame) continue;
+    const { index, metadata } = frame;
+    missions.push({
+      id: 'mission-' + square.id + '-' + match[1] + '-' + match[2],
+      squareId: square.id,
+      squareName: square.name,
+      frame: index,
+      arr: archive.arr,
+      bounds: square.bounds,
+      before: BHVP_HOST + archive.image,
+      source,
+      author1970: publicName(metadata?.author, UNKNOWN_1970),
+      callNumber: metadata?.callNumber || '',
+    });
+  }
+  return missions;
+}
+
+export function buildGameData(snapshot, missionArchives = []) {
   const photos = [];
   for (const station of snapshot.stations ?? []) {
     if (station.kind !== 'recapture-1970' || !station.hasRecapture || station.approximate) continue;
@@ -69,6 +127,8 @@ export function buildGameData(snapshot) {
     archivePhotos: snapshot.metrics?.archivePhotos1970 ?? null,
     count: photos.length,
     photos,
+    missions: buildMissions(snapshot, missionArchives),
+    grid: (snapshot.squares ?? []).filter(officialSquare).map((square) => square.bounds),
   };
 }
 
@@ -125,9 +185,10 @@ export function buildVitrine(snapshot, game, pairCount = 36) {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const snapshot = JSON.parse(await readFile(source, 'utf8'));
-  const data = buildGameData(snapshot);
+  const missionArchives = JSON.parse(await readFile(missionSource, 'utf8'));
+  const data = buildGameData(snapshot, missionArchives);
   await writeFile(target, JSON.stringify(data) + '\n');
-  console.log(`${data.count} manches possibles → ${path.relative(root, target)}`);
+  console.log(`${data.count} lieux précis, ${data.missions.length} missions terrain → ${path.relative(root, target)}`);
   const vitrine = buildVitrine(snapshot, data);
   await mkdir(path.dirname(vitrineTarget), { recursive: true });
   await writeFile(vitrineTarget, JSON.stringify(vitrine) + '\n');

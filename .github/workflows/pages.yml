@@ -6,6 +6,7 @@ on:
     paths:
       - "site/**"
       - "scripts/build-game-data.mjs"
+      - "scripts/data/parisdle-mission-archives.json"
       - "src/utils/community-stats.ts"
       - ".github/workflows/pages.yml"
   # L'instantané quotidien est poussé avec le jeton du workflow, qui ne déclenche pas d'autre

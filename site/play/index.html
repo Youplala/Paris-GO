@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://i0.wp.com">
   <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
   <link rel="stylesheet" href="vendor/maplibre-gl.css">
-  <link rel="stylesheet" href="game.css">
+  <link rel="stylesheet" href="game.css?v=comparateur">
   <title>Parisdle — le jeu de Paris GO</title>
 </head>
 <body data-state="loading">
@@ -159,7 +159,7 @@
 
     <div class="dock" id="dock">
       <div class="dock-head">
-        <p>Plan de Paris</p>
+        <p id="dock-title">Plan de Paris</p>
         <button class="ghost compact" type="button" id="dock-grow" aria-pressed="false">Agrandir le plan</button>
       </div>
       <div class="slot slot-dock" id="slot-dock">
@@ -178,14 +178,6 @@
     <!-- Résultat de la manche -->
     <div class="result" id="result">
       <div class="result-left">
-        <div class="result-place">
-          <div class="reveal-labels">
-            <p class="kicker" id="res-kicker"></p>
-            <span class="stamp" id="sc-stamp"></span>
-          </div>
-          <h2 id="res-place" tabindex="-1"></h2>
-          <p class="res-headline" id="res-headline"></p>
-        </div>
         <div class="slot slot-result" id="slot-result"></div>
         <details class="res-links" id="res-links">
           <summary>Crédits et itinéraires</summary>
@@ -198,6 +190,14 @@
         </details>
       </div>
       <div class="result-right">
+        <div class="result-place">
+          <div class="reveal-labels">
+            <p class="kicker" id="res-kicker"></p>
+            <span class="stamp" id="sc-stamp"></span>
+          </div>
+          <h2 id="res-place" tabindex="-1"></h2>
+          <p class="res-headline" id="res-headline"></p>
+        </div>
         <div class="result-photo" id="result-photo">
           <div class="compare" id="compare">
             <img id="cmp-before" alt="" decoding="async" draggable="false">
@@ -210,8 +210,25 @@
           </div>
           <button class="ghost compact" id="res-full" type="button" aria-label="Agrandir la comparaison"><span aria-hidden="true">⤢</span> Agrandir</button>
         </div>
+        <figure class="mission-reveal" id="mission-reveal" hidden>
+          <div class="mission-image"><img id="mission-photo" alt="La photo de 1970 à refaire">
+            <span class="tag tag-before">1970</span>
+          </div>
+          <figcaption class="mission-invite">
+            <div>
+              <h3>Cette photo attend sa reprise.</h3>
+              <p>Sur le terrain, retrouvez le point de vue dans le carré et superposez l’archive à votre viseur.</p>
+              <p class="mission-credit" id="mission-credit"></p>
+            </div>
+            <div class="mission-actions">
+              <a class="go" id="mission-app">Ouvrir cette photo dans Paris GO</a>
+              <a href="../#app">Découvrir le viseur</a>
+              <a id="mission-source" target="_blank" rel="noopener">Archive BHVP ↗</a>
+            </div>
+          </figcaption>
+        </figure>
         <div class="scores">
-          <div class="score"><span>Distance</span><b id="sc-distance"></b><small id="sc-walk"></small></div>
+          <div class="score"><span id="sc-distance-label">Distance</span><b id="sc-distance"></b><small id="sc-walk"></small></div>
           <div class="score"><span>Points</span><b id="sc-points"></b><small id="sc-points-max">/ 5&nbsp;000</small></div>
           <div class="score"><span>Total</span><b id="sc-total"></b><small id="sc-total-max"></small></div>
           <div class="next">
@@ -226,29 +243,53 @@
   <!-- ============ Fin de partie ============ -->
   <section class="end" id="end" aria-labelledby="end-title">
     <div class="end-left">
-      <p class="kicker" id="end-kicker"></p>
-      <p class="total"><b id="end-score">0</b><span>/ 25&nbsp;000</span></p>
-      <h1 id="end-title" tabindex="-1"></h1>
-      <p class="emojis" id="end-emojis"></p>
-      <p class="versus" id="end-versus" hidden></p>
-      <div class="end-actions">
-        <button class="go big" id="share-btn" type="button">Partager mon score</button>
-        <button class="ghost" id="defi-btn" type="button">Défier un ami sur ces photos</button>
-        <button class="ghost" id="again-btn" type="button">Nouvelle partie</button>
+      <div class="end-summary">
+        <p class="kicker" id="end-kicker"></p>
+        <p class="total"><b id="end-score">0</b><span>/ 25&nbsp;000 pts</span></p>
+        <h1 id="end-title" tabindex="-1"></h1>
+        <p class="versus" id="end-versus" hidden></p>
+        <div class="end-actions">
+          <button class="ghost compact" id="share-btn" type="button">Partager le score</button>
+          <button class="ghost compact" id="defi-btn" type="button">Défier un ami</button>
+          <button class="ghost compact" id="again-btn" type="button">Rejouer</button>
+        </div>
+        <label class="share-fallback" id="share-fallback" hidden>
+          Copiez ce message pour le partager.
+          <textarea id="share-text" readonly rows="4"></textarea>
+        </label>
+        <p class="end-note" id="end-note" aria-live="polite"></p>
       </div>
-      <label class="share-fallback" id="share-fallback" hidden>
-        Copiez ce message pour le partager.
-        <textarea id="share-text" readonly rows="4"></textarea>
-      </label>
-      <p class="end-note" id="end-note" aria-live="polite"></p>
-      <div class="cta">
-        <p><b id="cta-count"></b> vues de 1970 à refaire.</p>
-        <a class="ghost" href="../#app">Découvrir l’application</a>
-      </div>
+      <aside class="cta" aria-labelledby="cta-title">
+        <img id="cta-photo" src="../assets/illustrations/onboarding-cadrer.png" alt="">
+        <div>
+          <p class="kicker" id="cta-kicker">De la carte au terrain</p>
+          <h2 id="cta-title">Refaites une photo de 1970</h2>
+          <p id="cta-text">Sur place, Paris GO superpose la photo d’archive à votre viseur pour retrouver le même cadrage.</p>
+          <div class="cta-actions">
+            <a class="go" href="../#app" id="cta-link">Voir le viseur en action</a>
+            <a href="../#app" id="cta-discover" hidden>Découvrir Paris GO</a>
+          </div>
+        </div>
+      </aside>
     </div>
     <div class="end-right">
+      <header class="atlas-head">
+        <h2>Votre parcours</h2>
+        <p>Choisissez une photo pour voir l’écart.</p>
+      </header>
       <div class="slot slot-end" id="slot-end"></div>
-      <ol class="recap" id="end-rounds"></ol>
+      <ol class="recap" id="end-rounds" aria-label="Manches jouées"></ol>
+      <article class="recap-detail" id="recap-detail" aria-live="polite">
+        <div>
+          <h3 id="recap-title"></h3>
+          <p id="recap-result"></p>
+        </div>
+        <div class="recap-actions">
+          <button class="ghost compact" type="button" id="recap-view">Comparer les photos</button>
+          <a id="recap-route" target="_blank" rel="noopener">Itinéraire à pied ↗</a>
+          <a id="recap-source" target="_blank" rel="noopener">Fiche de l’Observatoire ↗</a>
+        </div>
+      </article>
     </div>
   </section>
 
