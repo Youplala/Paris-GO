@@ -4,6 +4,20 @@ import { archivePhotoKey } from '@/utils/archive-recaptures';
 
 const BHVP_ORIGIN = 'https://bibliotheques-specialisees.paris.fr';
 
+/**
+ * La BHVP refuse (403) les requêtes sans User-Agent ou avec celui d'okhttp, le client HTTP
+ * d'Android : les photos de 1970 restaient vides sur Android. Un User-Agent d'application,
+ * générique, sans aucune donnée de l'utilisateur, suffit.
+ */
+export const BHVP_REQUEST_HEADERS = {
+  'User-Agent': 'ParisGO/1.0 (+https://youplala.github.io/reprise/)',
+} as const;
+
+/** Source d'image pour une URI transmise en texte (paramètre de route) : l'en-tête BHVP y est rétabli. */
+export function bhvpImageSource(uri: string): ImageSource {
+  return uri.startsWith(`${BHVP_ORIGIN}/`) ? { uri, headers: BHVP_REQUEST_HEADERS } : { uri };
+}
+
 type PictureRecord = {
   hiResimage?: string;
   image?: string;
@@ -76,7 +90,7 @@ async function picturesForRequest(
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 8000);
   const request = fetch(endpoint, {
-    headers: { Accept: 'text/html,application/xhtml+xml' },
+    headers: { Accept: 'text/html,application/xhtml+xml', ...BHVP_REQUEST_HEADERS },
     signal: controller.signal,
   })
     .then(async (response) => {
@@ -91,7 +105,7 @@ async function picturesForRequest(
         // l'original haute définition sur le terrain.
         .map((record) => absoluteImageUrl(record.image ?? record.hiResimage ?? record.thumb))
         // Ne pas filtrer les trous : v0003 doit rester la troisième vue du dossier.
-        .map((uri) => uri ? { uri } : undefined);
+        .map((uri) => uri ? { uri, headers: BHVP_REQUEST_HEADERS } : undefined);
     })
     .catch(() => {
       // Une coupure réseau ne doit pas empoisonner le cache jusqu'au prochain redémarrage.

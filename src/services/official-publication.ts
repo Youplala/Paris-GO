@@ -61,11 +61,71 @@ export function countPublicationStatuses(
   return counts;
 }
 
-/** Les statuts de contribution présents, dans l'ordre de priorité, sans « à contribuer ». */
-export function contributionSummary(counts: Record<CapturePublicationStatus, number>) {
+/**
+ * Les statuts de contribution présents, dans l'ordre de priorité. « À contribuer » n'y figure
+ * que sur demande : sur une couverture de balade, ce n'est pas une nouvelle.
+ */
+export function contributionSummary(
+  counts: Record<CapturePublicationStatus, number>,
+  options: { includeDraft?: boolean } = {},
+) {
   return PUBLICATION_STATUS_ORDER
-    .filter((status) => status !== 'draft' && counts[status] > 0)
+    .filter((status) => (options.includeDraft || status !== 'draft') && counts[status] > 0)
     .map((status) => ({ status, count: counts[status], label: publicationCountLabel(status, counts[status]) }));
+}
+
+type AwaitingCounts = Pick<Record<CapturePublicationStatus, number>, 'draft' | 'uncertain'>;
+
+/** Une photo à contribuer cesse d'être rappelée après une semaine : elle reste dans Mes photos. */
+export const DRAFT_REMINDER_DAYS = 7;
+
+/** Ce qui attend un geste de l'utilisateur : les photos à contribuer et les dépôts à vérifier. */
+export function photosAwaitingAction(counts: AwaitingCounts) {
+  return counts.draft + counts.uncertain;
+}
+
+/**
+ * Ce que rappellent la pastille et l'accueil : tous les dépôts à vérifier (risque de doublon),
+ * mais seulement les photos à contribuer de moins d'une semaine. Une photo qu'on ne veut pas
+ * envoyer ne garde donc pas la pastille allumée pour toujours.
+ */
+export function countAwaitingAction(
+  captures: readonly Pick<SavedCapture, 'simulated' | 'officialSubmission' | 'officialSubmissionId' | 'createdAt'>[],
+  findPublished: (id: string) => PublishedPhoto | undefined,
+  now = Date.now(),
+): AwaitingCounts {
+  const counts = { draft: 0, uncertain: 0 };
+  const recent = now - DRAFT_REMINDER_DAYS * 24 * 60 * 60 * 1000;
+  for (const capture of captures) {
+    if (capture.simulated) continue;
+    const status = capturePublicationStatus(capture, findPublished);
+    if (status === 'uncertain') counts.uncertain += 1;
+    else if (status === 'draft' && Date.parse(capture.createdAt) >= recent) counts.draft += 1;
+  }
+  return counts;
+}
+
+/** « 2 photos à contribuer · 1 dépôt à vérifier » : le rappel de l'accueil, vide s'il n'y a rien à faire. */
+export function awaitingActionLabel(counts: AwaitingCounts) {
+  const parts: string[] = [];
+  if (counts.draft) parts.push(`${counts.draft} ${counts.draft > 1 ? 'photos' : 'photo'} à contribuer`);
+  if (counts.uncertain) parts.push(`${counts.uncertain} ${counts.uncertain > 1 ? 'dépôts' : 'dépôt'} à vérifier`);
+  return parts.join(' · ');
+}
+
+/**
+ * Le rappel de l'accueil en deux lignes courtes : le plus urgent en titre (un dépôt à vérifier
+ * passe avant les photos à contribuer), le reste en sous-titre.
+ */
+export function awaitingActionReminder(counts: AwaitingCounts) {
+  const photos = `${counts.draft} ${counts.draft > 1 ? 'photos' : 'photo'} à contribuer`;
+  if (counts.uncertain) {
+    return {
+      title: `${counts.uncertain} ${counts.uncertain > 1 ? 'dépôts' : 'dépôt'} à vérifier`,
+      detail: counts.draft ? `Et ${photos}` : 'Avant tout nouvel envoi',
+    };
+  }
+  return { title: photos, detail: 'Les envoyer à l’Observatoire' };
 }
 
 /** Vérifie uniquement les identifiants du relevé public ; aucune identité ni photo envoyée. */

@@ -64,6 +64,30 @@ const files = {
 const store = createFieldbookStore({ storage: AsyncStorage, files });
 
 /**
+ * Prévient les écrans qui restent montés (barre d'onglets, accueil) qu'une photo a été ajoutée,
+ * modifiée ou supprimée : la pastille de « Mes photos » suit sans relire le stockage en boucle.
+ */
+const changeListeners = new Set<() => void>();
+
+export function onCapturesChanged(listener: () => void) {
+  changeListeners.add(listener);
+  return () => {
+    changeListeners.delete(listener);
+  };
+}
+
+function capturesChanged<T>(result: T) {
+  for (const listener of changeListeners) {
+    try {
+      listener();
+    } catch {
+      // Un écran qui échoue à se rafraîchir ne doit pas faire échouer l'enregistrement.
+    }
+  }
+  return result;
+}
+
+/**
  * Ajoute une copie facultative à Photos avec la permission add-only, sans lire la photothèque.
  *
  * `saveToLibraryAsync` plutôt que `createAssetAsync` : ce dernier relit l'asset créé
@@ -116,16 +140,27 @@ export async function isSavedCaptureAuthorized(captureId: string, stationId: str
 /**
  * Écrit d'abord une copie privée durable dans Documents. Photos reste une copie facultative :
  * un refus de permission ne peut donc plus fragiliser le brouillon.
+ *
+ * `library: false` enregistre sans toucher à Photos : l'écran de revue garde la photo dès son
+ * arrivée, puis demande la copie Photos une fois l'animation terminée (`addCaptureToLibrary`).
  */
-export async function saveCapture(capture: NewCapture): Promise<CaptureSaveOutcome> {
+export async function saveCapture(
+  capture: NewCapture,
+  options: { library?: boolean } = {},
+): Promise<CaptureSaveOutcome> {
   // La copie durable ne doit pas transformer une URI de deep link arbitraire en autorisation.
   if (!capture.simulated && (!capture.imageUri ||
     !isOfficialCaptureAuthorized(capture.stationId, capture.imageUri))) {
     throw new Error('CAPTURE_NOT_AUTHORIZED');
   }
-  let saved = await store.save(capture);
-  let savedToLibrary = false;
+  const saved = capturesChanged(await store.save(capture));
+  if (options.library === false) return { capture: saved, savedToLibrary: false };
+  return addCaptureToLibrary(saved);
+}
 
+/** Copie facultative dans Photos d'une photo déjà gardée dans l'app. */
+export async function addCaptureToLibrary(saved: SavedCapture): Promise<CaptureSaveOutcome> {
+  let savedToLibrary = false;
   if (saved.imageUri && !saved.simulated) {
     try {
       savedToLibrary = await copyToLibrary(saved.imageUri);
@@ -134,26 +169,25 @@ export async function saveCapture(capture: NewCapture): Promise<CaptureSaveOutco
     }
   }
 
-  if (savedToLibrary) {
-    saved =
-      (await store.update(saved.id, {
-        preparation: { ...saved.preparation, current: { ready: true } },
-      })) ?? saved;
-  }
-  return { capture: saved, savedToLibrary };
+  if (!savedToLibrary) return { capture: saved, savedToLibrary };
+  const updated =
+    (await store.update(saved.id, {
+      preparation: { ...saved.preparation, current: { ready: true } },
+    })) ?? saved;
+  return { capture: capturesChanged(updated), savedToLibrary };
 }
 
 export async function updateCapturePreparation(id: string, preparation: CapturePreparation) {
-  return store.update(id, { preparation });
+  return capturesChanged(await store.update(id, { preparation }));
 }
 
 export async function updateCaptureOfficialSubmission(id: string, officialSubmission: SavedCapture['officialSubmission'], officialSubmissionId?: string) {
-  return store.update(id, {
+  return capturesChanged(await store.update(id, {
     officialSubmission,
     ...(officialSubmission === 'confirmed'
       ? officialSubmissionId ? { officialSubmissionId } : {}
       : { officialSubmissionId: undefined, officialPublicationNotified: false }),
-  });
+  }));
 }
 
 export async function markCapturePublicationNotified(capture: SavedCapture) {
@@ -162,5 +196,5 @@ export async function markCapturePublicationNotified(capture: SavedCapture) {
 }
 
 export async function deleteCapture(id: string) {
-  return store.remove(id);
+  return capturesChanged(await store.remove(id));
 }

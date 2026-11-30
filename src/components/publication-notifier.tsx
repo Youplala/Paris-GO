@@ -22,10 +22,10 @@ export function PublicationNotifier() {
           : `${captures.length} de vos contributions sont désormais visibles dans le relevé public de l’Observatoire.`,
         [
           { text: 'Plus tard', style: 'cancel' },
-          { text: single ? 'Voir ma photo' : 'Voir le Carnet', onPress: () => {
+          { text: single ? 'Voir ma photo' : 'Voir mes photos', onPress: () => {
             if (single && captures[0].officialSubmissionId) {
               router.push({ pathname: '/station/[id]', params: { id: captures[0].officialSubmissionId } });
-            } else router.push({ pathname: '/fieldbook', params: { status: 'published' } });
+            } else router.navigate({ pathname: '/photos', params: { status: 'published' } });
           } },
         ],
       );

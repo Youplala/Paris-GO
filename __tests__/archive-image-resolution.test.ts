@@ -1,4 +1,4 @@
-import { archiveLinkForReferenceUri, loadBhvpImages } from '@/services/bhvp-images';
+import { archiveLinkForReferenceUri, BHVP_REQUEST_HEADERS, loadBhvpImages } from '@/services/bhvp-images';
 
 afterEach(() => jest.restoreAllMocks());
 
@@ -10,11 +10,13 @@ it('résout uniquement les vues demandées et conserve leur ARK malgré un dossi
   });
   const root = 'https://bibliotheques-specialisees.paris.fr/ark:/73873/FRCGMNOV-751045102-LAF';
   const images = await loadBhvpImages([`${root}/B9999999/v0001`, `${root}/B8888888/v0003`, `${root}/B8888888/v0001`]);
+  // L'en-tête accompagne aussi les images : sans lui, la BHVP répond 403 à Android.
   expect(images).toEqual([
-    { uri: 'https://bibliotheques-specialisees.paris.fr/3.jpg', archiveLink: `${root}/B8888888/v0003` },
-    { uri: 'https://bibliotheques-specialisees.paris.fr/1.jpg', archiveLink: `${root}/B8888888/v0001` },
+    { uri: 'https://bibliotheques-specialisees.paris.fr/3.jpg', headers: BHVP_REQUEST_HEADERS, archiveLink: `${root}/B8888888/v0003` },
+    { uri: 'https://bibliotheques-specialisees.paris.fr/1.jpg', headers: BHVP_REQUEST_HEADERS, archiveLink: `${root}/B8888888/v0001` },
   ]);
   expect(fetchSpy).toHaveBeenCalledTimes(2);
+  expect(fetchSpy.mock.calls[0][1]?.headers).toMatchObject({ 'User-Agent': expect.stringMatching(/^ParisGO\//) });
 });
 
 it('associe l’ARK à l’URI réellement envoyée, pas à une autre vue sélectionnée', () => {

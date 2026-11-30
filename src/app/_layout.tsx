@@ -82,8 +82,9 @@ export default function RootLayout() {
                 }}>
                 <Stack.Screen name="(tabs)" />
                 <Stack.Screen name="coverage" />
+                <Stack.Screen name="fieldbook" options={{ animation: 'none' }} />
                 <Stack.Screen
-                  name="fieldbook"
+                  name="about"
                   options={{ presentation: 'modal', sheetGrabberVisible: true }}
                 />
                 <Stack.Screen

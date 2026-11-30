@@ -37,6 +37,7 @@ import { Fonts, Kicker, Palette, Radius, Shadow, Spacing, Surface, Typography } 
 import { PROJECT_URL } from '@/constants/legal';
 import { PARIS_CENTER } from '@/data/archive';
 import { useBhvpImages } from '@/hooks/use-bhvp-images';
+import { usePlaceName } from '@/hooks/use-place-name';
 import { useStationDetail } from '@/hooks/use-station-detail';
 import { archiveLinkForImage } from '@/services/bhvp-images';
 import { historicalReferenceForFrame, referenceUriOf } from '@/services/camera-reference';
@@ -66,6 +67,7 @@ export function StationScreen() {
   // `frame` : ouvrir la pellicule sur une vue précise (depuis le profil d'un photographe).
   const { id, frame } = useLocalSearchParams<{ id: string; frame?: string }>();
   const { detail, summary, loading } = useStationDetail(id);
+  const placeName = usePlaceName();
   const heroPagerRef = useRef<FlatList<ImageSource>>(null);
   const shareCardRef = useRef<ViewInstance>(null);
   const archiveCount = detail?.archiveLinks.length || summary?.frameCount || 0;
@@ -573,7 +575,7 @@ export function StationScreen() {
           {isArchive ? (
             <>
               <Text style={styles.kicker}>
-                Secteur {title}
+                {placeName(id, title)}
                 {selectedImage ? ` · Photo ${selectedIndex + 1}` : ''}
               </Text>
               {selectedImage && latestRecapture ? (

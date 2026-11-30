@@ -48,5 +48,6 @@ const styles = StyleSheet.create({
   },
   copy: { flex: 1 },
   kicker: { ...Kicker, color: Palette.go },
-  title: { ...Typography.display, color: Palette.ink, fontFamily: Fonts.display, fontWeight: '800' },
+  // Interligne un peu plus haut que `display` : l'accent d'une capitale (« À propos ») n'est plus rogné.
+  title: { ...Typography.display, lineHeight: 38, color: Palette.ink, fontFamily: Fonts.display, fontWeight: '800' },
 });

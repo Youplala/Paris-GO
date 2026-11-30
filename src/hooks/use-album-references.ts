@@ -7,6 +7,7 @@ import { loadBhvpImages } from '@/services/bhvp-images';
 import { historicalReferenceForFrame } from '@/services/camera-reference';
 import type { SavedCapture } from '@/services/fieldbook-store';
 import { formatContributorName } from '@/utils/community-stats';
+import { sectorPlaceName } from '@/utils/place-name';
 
 export type AlbumReference = {
   /** La photo d'archive refaite, ou rien tant qu'elle n'est pas chargée. */
@@ -16,7 +17,7 @@ export type AlbumReference = {
   author?: string;
   source: string;
   place: string;
-  /** « Secteur 995 · photo 7 » : distingue les reprises d'un même secteur. */
+  /** Le nom du lieu (« Rue Pierre Lescot », « 4e arrondissement ») : jamais un numéro de secteur s'il y a mieux. */
   label: string;
   isArchiveSector: boolean;
 };
@@ -29,7 +30,7 @@ const OBSERVATOIRE_CREDIT = 'Observatoire photo participatif · CAUE de Paris';
  * planches de 1970 sont chargées une fois par secteur, comme dans l'écran de comparaison.
  */
 export function useAlbumReferences(captures: readonly SavedCapture[]) {
-  const { findDetail } = useStations();
+  const { findDetail, stations } = useStations();
   const stationIds = useMemo(
     () => [...new Set(captures.map((capture) => capture.stationId))],
     [captures],
@@ -83,13 +84,11 @@ export function useAlbumReferences(captures: readonly SavedCapture[]) {
         year: detail?.year ?? 1970,
         author: rawAuthor && !/non identifi/i.test(rawAuthor) ? formatContributorName(rawAuthor) : undefined,
         source: (detail?.year ?? 1970) === 1970 ? BHVP_CREDIT : OBSERVATOIRE_CREDIT,
-        place: placeLabel(capture, isArchiveSector),
-        label: isArchiveSector
-          ? `${placeLabel(capture, true)} · photo ${reference.frameIndex + 1}`
-          : placeLabel(capture, false),
+        place: isArchiveSector && detail?.coordinate ? sectorPlaceName(detail, stations) : placeLabel(capture, isArchiveSector),
+        label: isArchiveSector && detail?.coordinate ? sectorPlaceName(detail, stations) : placeLabel(capture, isArchiveSector),
         isArchiveSector,
       });
     }
     return references;
-  }, [archiveImages, captures, details]);
+  }, [archiveImages, captures, details, stations]);
 }

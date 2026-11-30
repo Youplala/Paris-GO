@@ -35,12 +35,14 @@ import {
   Palette,
   Radius,
   Spacing,
+  TabBarClearance,
   Typography,
 } from '@/constants/theme';
 import { useAlbumReferences } from '@/hooks/use-album-references';
+import { usePlaceName } from '@/hooks/use-place-name';
 import { albumTitleStore } from '@/services/album-title-store';
 import type { AlbumTitles } from '@/services/album-titles';
-import { albumDayKey, defaultAlbumTitle, formatWalkDistance, groupCapturesIntoAlbums, suggestNextPhoto, walkDistanceMeters } from '@/services/albums';
+import { albumDayKey, defaultAlbumTitle, groupCapturesIntoAlbums, suggestNextPhoto } from '@/services/albums';
 import { deleteCapture, getSavedCaptures, type SavedCapture } from '@/services/fieldbook';
 import { getFieldbookViewState } from '@/services/fieldbook-view-state';
 import {
@@ -52,6 +54,7 @@ import {
 } from '@/services/official-publication';
 
 const FILTER_HINTS: Partial<Record<CapturePublicationStatus, string>> = {
+  draft: 'Gardées sur votre téléphone, pas encore envoyées. Touchez une photo, puis « Contribuer à l’Observatoire ».',
   received: 'Reçues par l’Observatoire. La modération peut prendre plusieurs jours ; Paris GO vous préviendra dès leur publication.',
   published: 'Visibles dans le relevé public de l’Observatoire. Touchez une photo, puis « Voir la fiche publique ».',
   uncertain: 'Envoi tenté sans confirmation. Vérifiez auprès de l’Observatoire avant tout nouvel envoi, pour éviter un doublon.',
@@ -80,6 +83,16 @@ export function FieldbookScreen() {
   const [statusFilter, setStatusFilter] = useState<CapturePublicationStatus | undefined>(
     isStatus(params.status) ? params.status : undefined,
   );
+  // Onglet toujours monté : un lien (alerte de publication, rappel de l'accueil) qui y mène avec
+  // un filtre doit l'appliquer même si l'écran était déjà ouvert.
+  const [linkedStatus, setLinkedStatus] = useState(params.status);
+  if (params.status !== linkedStatus) {
+    setLinkedStatus(params.status);
+    if (isStatus(params.status)) {
+      setStatusFilter(params.status);
+      setView('photos');
+    }
+  }
 
   const load = useCallback(async () => {
     setError(undefined);
@@ -87,7 +100,7 @@ export function FieldbookScreen() {
       setCaptures(await getSavedCaptures());
       setAlbumTitles(await albumTitleStore.list().catch(() => ({})));
     } catch {
-      setError('Le carnet n’a pas pu être ouvert. Réessayez.');
+      setError('Vos photos n’ont pas pu être ouvertes. Réessayez.');
     } finally {
       setLoading(false);
     }
@@ -181,7 +194,8 @@ export function FieldbookScreen() {
     [findDetail],
   );
   const statusCounts = useMemo(() => countPublicationStatuses(captures, findDetail), [captures, findDetail]);
-  const contributions = contributionSummary(statusCounts);
+  // Ici « à contribuer » compte : c'est ce que la pastille de l'onglet annonce.
+  const contributions = contributionSummary(statusCounts, { includeDraft: true });
   // Un filtre dont toutes les photos ont changé de statut (publiées entre-temps) ne laisse pas une grille vide.
   const activeFilter = statusFilter && statusCounts[statusFilter] > 0 ? statusFilter : undefined;
   const gridCaptures = activeFilter
@@ -208,10 +222,8 @@ export function FieldbookScreen() {
   const nextFrom = (todayCapture ?? realCaptures.find((capture) => capture.coordinate))?.coordinate;
   const nextPhoto = useMemo(() => suggestNextPhoto(stations, nextFrom), [stations, nextFrom]);
   const showNextWalk = Boolean(todayCapture) || albums.length === 0;
-  const totalDistance = formatWalkDistance(
-    albums.reduce((sum, album) => sum + walkDistanceMeters(album.captures.map((capture) => capture.coordinate)), 0),
-  );
   const references = useAlbumReferences(captures);
+  const placeName = usePlaceName();
   const menu = useActionMenu();
   const tileWidth = (width - Spacing.three * 2 - Spacing.twoHalf) / 2;
 
@@ -235,26 +247,21 @@ export function FieldbookScreen() {
     menu.open(references.get(capture.id)?.label ?? capture.stationName ?? 'Reprise', actions);
   };
 
-  const summary = [
-    albums.length ? `${albums.length} ${albums.length > 1 ? 'balades' : 'balade'}` : undefined,
-    `${state.kind === 'filled' ? state.count : 0} ${state.kind === 'filled' && state.count > 1 ? 'photos' : 'photo'}`,
-    totalDistance,
-  ].filter(Boolean).join(' · ');
 
   return (
     <View style={styles.screen}>
-      <ScreenHeader title="Carnet" variant="sheet" onClose={() => router.back()} />
+      <ScreenHeader kicker="Paris GO" title="Mes photos" />
       {menu.element}
 
       {loading ? (
         <View style={styles.center}>
           <ActivityIndicator color={Palette.parisBlue} />
-          <Text style={styles.status}>Ouverture du carnet…</Text>
+          <Text style={styles.status}>Ouverture de vos photos…</Text>
         </View>
       ) : error ? (
         <View style={styles.center}>
           <SymbolView name="exclamationmark.triangle.fill" size={30} tintColor={Palette.copper} />
-          <Text style={styles.emptyTitle}>Carnet indisponible</Text>
+          <Text style={styles.emptyTitle}>Photos indisponibles</Text>
           <Text style={styles.emptyCopy}>{error}</Text>
           <PrimaryButton label="Réessayer" onPress={() => void load()} style={styles.emptyAction} />
         </View>
@@ -264,7 +271,7 @@ export function FieldbookScreen() {
           <Image source={Illustrations.emptyFieldbook} style={styles.emptyIllustration} contentFit="contain" />
           <Text style={styles.emptyTitle}>{state.title}</Text>
           <Text style={styles.emptyCopy}>{state.description}</Text>
-          <PrimaryButton label="Choisir une photo de 1970" onPress={() => router.replace('/map')} style={styles.emptyAction} />
+          <PrimaryButton label="Choisir une photo de 1970" icon="arrow.right" onPress={() => router.navigate('/map')} style={styles.emptyAction} />
         </ScrollView>
       ) : (
         <ScrollView
@@ -272,8 +279,8 @@ export function FieldbookScreen() {
           contentContainerStyle={styles.list}
           // Tirer pour relire le relevé public : c'est lui qui fait passer une photo à « Publiée ».
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={() => void refresh()} tintColor={Palette.parisBlue} colors={[Palette.parisBlue]} />}>
-          <Text style={styles.summary}>{summary}</Text>
-
+          {/* Pas de ligne de résumé : le sélecteur compte déjà balades et photos, chaque
+              couverture donne sa distance. Le haut de l'écran reste à deux rangées. */}
           {contributions.length ? (
             <ContributionStatusStrip
               items={contributions}
@@ -307,11 +314,12 @@ export function FieldbookScreen() {
                 <NextWalkPrompt
                   todayCapture={todayCapture}
                   suggestion={nextPhoto}
+                  suggestionPlace={nextPhoto ? placeName(nextPhoto.station.id, nextPhoto.station.name) : undefined}
                   onOpenSuggestion={() => {
                     if (!nextPhoto) return;
                     router.push({ pathname: '/station/[id]', params: { id: nextPhoto.station.id } });
                   }}
-                  onFindOnMap={() => router.replace('/map')}
+                  onFindOnMap={() => router.navigate('/map')}
                 />
               ) : null}
               {albums.map((album) => (
@@ -375,14 +383,13 @@ export function FieldbookScreen() {
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: Palette.fog },
   center: { flex: 1, padding: Spacing.four, alignItems: 'center', justifyContent: 'center' },
-  emptyScroll: { flexGrow: 1, padding: Spacing.four, alignItems: 'center', justifyContent: 'center' },
+  emptyScroll: { flexGrow: 1, padding: Spacing.four, paddingBottom: TabBarClearance, alignItems: 'center', justifyContent: 'center' },
   status: { ...Typography.caption, marginTop: Spacing.two, color: Palette.inkSoft, fontFamily: Fonts.sans },
   emptyIllustration: { width: 160, height: 160 },
   emptyTitle: { ...Typography.title, marginTop: Spacing.three, color: Palette.ink, fontFamily: Fonts.display, fontWeight: '800', textAlign: 'center' },
   emptyCopy: { ...Typography.body, marginTop: Spacing.two, maxWidth: 320, textAlign: 'center', color: Palette.inkSoft, fontFamily: Fonts.sans },
   emptyAction: { marginTop: Spacing.four, alignSelf: 'stretch' },
-  list: { paddingHorizontal: Spacing.three, paddingTop: Spacing.one, paddingBottom: Spacing.six, gap: Spacing.three },
-  summary: { ...Typography.body, color: Palette.inkSoft, fontFamily: Fonts.sans, fontWeight: '600' },
+  list: { paddingHorizontal: Spacing.three, paddingTop: Spacing.one, paddingBottom: TabBarClearance, gap: Spacing.three },
   filterHint: { ...Typography.caption, width: '100%', color: Palette.inkSoft, fontFamily: Fonts.sans },
   tileStatus: { position: 'absolute', top: Spacing.two, left: Spacing.two, maxWidth: '86%' },
   segment: {},

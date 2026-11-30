@@ -62,7 +62,7 @@ it('ouvre le carnet sur les balades, titres choisis compris, et bascule vers les
   await act(async () => { renderer = create(<FieldbookScreen />); });
   await act(async () => {});
   expect(texts()).toEqual(expect.arrayContaining([
-    'Carnet', '2 balades · 4 photos', 'Balades · 2', 'Photos · 4',
+    'Mes photos', 'Balades · 2', 'Photos · 4',
     'Autour du Champ-de-Mars', 'Balade du 21 juin 2025', '2 photos', 'Secteur 995',
     'MES BADGES', '1/3', 'Première photo', '4/10', 'Secteur complété',
   ]));
@@ -76,7 +76,8 @@ it('ouvre le carnet sur les balades, titres choisis compris, et bascule vers les
     && typeof node.props.onPress === 'function'
     && node.findAllByType(Text).some((text) => [].concat(text.props.children).join('') === 'Photos · 4'));
   await act(async () => photosTab.props.onPress());
-  expect(texts()).toEqual(expect.arrayContaining(['Secteur 995 · photo 1']));
+  // Le lieu seul : les vignettes d'un même lieu se distinguent par leur image et leur date.
+  expect(texts()).toEqual(expect.arrayContaining(['Secteur 995']));
   expect(texts()).not.toContain('À déposer');
   expect(texts().some((text) => /^14 juil\./.test(text))).toBe(true);
 });
@@ -141,9 +142,10 @@ it('relie les contributions aux photos : compteurs filtrants, statuts sur les ba
   expect(texts()).not.toContain('Suivi des contributions');
   // Le Carnet s'ouvre toujours sur les balades ; leurs couvertures portent le statut groupé.
   // Une seule barre, une colonne par statut, dans l'ordre : ce qui demande une action d'abord.
+  // « À contribuer » y figure dans Mes photos : c'est ce qu'annonce la pastille de l'onglet.
   const strip = renderer.root.findAll(node => typeof node.props.onPress === 'function'
     && (node.props.accessibilityHint ?? '').startsWith('Affiche')).map(labelOf);
-  expect(strip).toEqual(['1 à vérifier', '2 publiées', '10 en attente']);
+  expect(strip).toEqual(['1 à vérifier', '2 publiées', '10 en attente', '1 à contribuer']);
   const covers = renderer.root.findAll(node => typeof node.props.onPress === 'function' && /^(Balade du|Autour du)/.test(labelOf(node)));
   expect(covers.map(labelOf)).toEqual(expect.arrayContaining([
     expect.stringContaining('10 en attente'),

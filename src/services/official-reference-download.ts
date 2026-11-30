@@ -4,6 +4,7 @@ import {
   officialBytesToBase64,
   OfficialImagePreparationError,
 } from '@/services/official-image-preparation';
+import { BHVP_REQUEST_HEADERS } from '@/services/bhvp-images';
 import type { OfficialUploadFile } from '@/services/official-file-injection';
 import { isAllowedOfficialReferenceUri } from '@/services/official-preparation-state';
 
@@ -17,7 +18,8 @@ export async function fetchOfficialReferenceUpload(
 ): Promise<OfficialUploadFile> {
   let response: Response;
   try {
-    response = await fetch(uri);
+    // Même en-tête que pour l'affichage : la BHVP refuse le User-Agent par défaut d'Android.
+    response = await fetch(uri, { headers: BHVP_REQUEST_HEADERS });
   } catch {
     throw new OfficialImagePreparationError('download-failed');
   }

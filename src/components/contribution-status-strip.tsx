@@ -22,6 +22,8 @@ export function ContributionStatusStrip({ items, active, onSelect }: Contributio
       {items.map(({ status, count, label }, index) => {
         const selected = active === status;
         const tone = PUBLICATION_TONES[status];
+        // « À contribuer » a un fond blanc : son accent (icône, surlignage) prend la couleur du texte.
+        const accent = status === 'draft' ? tone.color : tone.background;
         return (
           <Pressable
             key={status}
@@ -36,15 +38,15 @@ export function ContributionStatusStrip({ items, active, onSelect }: Contributio
             style={({ pressed }) => [
               styles.cell,
               index > 0 && styles.separated,
-              selected && { backgroundColor: `${tone.background}22` },
+              selected && { backgroundColor: `${accent}22` },
               pressed && styles.pressed,
             ]}>
             <View style={styles.countRow}>
-              <SymbolView name={tone.icon} size={15} tintColor={status === 'received' ? Palette.ink : tone.background} />
+              <SymbolView name={tone.icon} size={15} tintColor={status === 'received' ? Palette.ink : accent} />
               <Text style={styles.count}>{count}</Text>
             </View>
             <Text style={styles.word} numberOfLines={1}>{publicationCountWord(status, count)}</Text>
-            {selected ? <View style={[styles.underline, { backgroundColor: tone.background }]} /> : null}
+            {selected ? <View style={[styles.underline, { backgroundColor: accent }]} /> : null}
           </Pressable>
         );
       })}
