@@ -57,8 +57,8 @@ export function createPhotoImportSession({ storage, pick, now = Date.now }: {
         const raw = await storage.getItem(IMPORT_INTENT_KEY);
         if (!raw) return;
         const intent = parseIntent(raw, now());
-        await clearIntent();
         if (intent) publish({ phase: 'interrupted', intent });
+        else await clearIntent();
       } catch {
         // Le stockage indisponible ne doit jamais bloquer le démarrage de l'application.
       }
@@ -71,6 +71,9 @@ export function createPhotoImportSession({ storage, pick, now = Date.now }: {
     subscribe: (listener: () => void) => {
       listeners.add(listener);
       return () => { listeners.delete(listener); };
+    },
+    async dismissRecovery() {
+      if (!running && state.phase !== 'ready') await clearIntent();
     },
     async start(source: ImportSource, context: ImportContext) {
       if (running || state.phase === 'ready') return;

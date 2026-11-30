@@ -40,6 +40,9 @@ it('une mort du processus restaure le contexte sans rouvrir ni inventer de résu
   expect(pick).not.toHaveBeenCalled();
   expect(session.takeNavigation()).toEqual({ phase: 'interrupted', intent });
   expect(session.takeNavigation()).toBeUndefined();
+  // Le contexte reste récupérable après une deuxième mort, tant qu'aucun choix n'est fait.
+  expect(JSON.parse(stored()!)).toEqual(intent);
+  await session.dismissRecovery();
   expect(storage.removeItem).toHaveBeenCalledWith(IMPORT_INTENT_KEY);
   expect(stored()).toBeNull();
 });

@@ -126,14 +126,6 @@ export function AlignmentScreen() {
   const [permission, requestPermission, refreshPermission] = useCameraPermissions({ get: false });
   const permissionRefreshInFlight = useRef(false);
 
-  useEffect(() => {
-    if (!importing) return;
-    // Entre l'écriture de l'intention et l'ouverture native, Retour ne doit pas terminer
-    // l'Activity parente. Une fois Fichiers affiché, Android traite lui-même son annulation.
-    const subscription = BackHandler.addEventListener('hardwareBackPress', () => true);
-    return () => subscription.remove();
-  }, [importing]);
-
   // Archive superposée et zoom caméra, pilotés sur le thread UI par les gestes à deux doigts.
   const overlayX = useSharedValue(0);
   const overlayY = useSharedValue(0);
@@ -467,11 +459,22 @@ export function AlignmentScreen() {
     ]);
   };
 
-  const closeAlignment = () => {
+  const closeAlignment = useCallback(async () => {
     if (importing) return;
+    if (recoveryStatus) await photoImportSession.dismissRecovery();
     if (router.canGoBack()) router.back();
     else router.replace('/');
-  };
+  }, [importing, recoveryStatus, router]);
+  useEffect(() => {
+    if (!importing && !recoveryStatus) return;
+    // Entre l'écriture de l'intention et l'ouverture native, Retour ne doit pas terminer
+    // l'Activity parente. Une fois Fichiers affiché, Android traite lui-même son annulation.
+    const subscription = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (!importing) void closeAlignment();
+      return true;
+    });
+    return () => subscription.remove();
+  }, [closeAlignment, importing, recoveryStatus]);
   const recoveryNotice = recoveryStatus === 'interrupted' || recoveryStatus === 'failed' ? (
     <View style={styles.recoveryNotice}>
       <Text accessibilityLiveRegion="polite" style={styles.recoveryText}>
@@ -490,7 +493,8 @@ export function AlignmentScreen() {
         disabled={busy || !referenceImage || referenceImageFailed}
         onPress={() => void importFrom(importSource === 'library' ? 'library' : 'files')}
       />
-      <Pressable accessibilityRole="button" onPress={() => {
+      <Pressable accessibilityRole="button" onPress={async () => {
+        await photoImportSession.dismissRecovery();
         setRecoveryStatus(undefined);
         router.setParams({ importStatus: '', importSource: '' });
       }}>
