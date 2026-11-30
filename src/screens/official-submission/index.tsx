@@ -217,6 +217,9 @@ export function OfficialSubmissionScreen() {
   // `object` rétablit le type attendu, en attendant une version qui revienne à `P = {}`.
   const webViewRef = useRef<WebView<object>>(null);
   const submissionAttempted = useRef(false);
+  const submissionResolved = useRef(false);
+  const retryGeneration = useRef(0);
+  const retryInFlight = useRef(false);
   const submissionDocumentId = useRef<string | undefined>(undefined);
   const postNavigationAccepted = useRef(false);
   const [submissionStatus, setSubmissionStatus] = useState<'editing' | 'sending' | 'uncertain' | 'success'>('editing');
@@ -281,8 +284,10 @@ export function OfficialSubmissionScreen() {
         if (!cancelled && capture?.createdAt && Number.isFinite(Date.parse(capture.createdAt))) {
           setSavedCaptureDate(capture.createdAt);
         }
-        if (!cancelled && !OFFICIAL_SUBMISSION_FIXTURE_ENABLED && capture?.officialSubmission) {
+        if (!cancelled && !OFFICIAL_SUBMISSION_FIXTURE_ENABLED && capture?.officialSubmission && !submissionAttempted.current) {
           submissionAttempted.current = true;
+          submissionResolved.current = capture.officialSubmission === 'confirmed';
+          retryGeneration.current += 1;
           setSubmissionStatus(capture.officialSubmission === 'confirmed' ? 'success' : 'uncertain');
           setPreviousAttempt(true);
         }
@@ -473,23 +478,36 @@ export function OfficialSubmissionScreen() {
     setLoading(true);
     setWebKey((key) => key + 1);
   };
-  const confirmRetry = () => Alert.alert(
-    'Éviter un doublon',
-    'Ne recommencez que si vous avez vérifié que l’Observatoire n’a pas reçu cette contribution.',
-    [{ text: 'Annuler', style: 'cancel' }, { text: 'J’ai vérifié : recommencer', onPress: async () => {
-      try {
-        if (captureId && !OFFICIAL_SUBMISSION_FIXTURE_ENABLED) await updateCaptureOfficialSubmission(captureId, undefined);
-        submissionAttempted.current = false;
-        submissionDocumentId.current = undefined;
-        postNavigationAccepted.current = false;
-        setPreviousAttempt(false);
-        setSubmissionStatus('editing');
-        retry();
-      } catch {
-        setValidationMessage('La tentative précédente n’a pas pu être mise à jour. Réessayez plus tard.');
-      }
-    } }],
-  );
+  const confirmRetry = () => {
+    const generation = retryGeneration.current;
+    const unresolved = () => submissionAttempted.current && !submissionResolved.current
+      && retryGeneration.current === generation;
+    if (!unresolved() || retryInFlight.current) return;
+    Alert.alert(
+      'Éviter un doublon',
+      'Ne recommencez que si vous avez vérifié que l’Observatoire n’a pas reçu cette contribution.',
+      [{ text: 'Annuler', style: 'cancel' }, { text: 'J’ai vérifié : recommencer', onPress: async () => {
+        // Un reçu peut arriver pendant le dialogue ou derrière l'écriture lente de reprise.
+        if (!unresolved() || retryInFlight.current) return;
+        retryInFlight.current = true;
+        try {
+          if (captureId && !OFFICIAL_SUBMISSION_FIXTURE_ENABLED) await updateCaptureOfficialSubmission(captureId, undefined);
+          if (!unresolved()) return;
+          retryGeneration.current += 1;
+          submissionAttempted.current = false;
+          submissionDocumentId.current = undefined;
+          postNavigationAccepted.current = false;
+          setPreviousAttempt(false);
+          setSubmissionStatus('editing');
+          retry();
+        } catch {
+          if (unresolved()) setValidationMessage('La tentative précédente n’a pas pu être mise à jour. Réessayez plus tard.');
+        } finally {
+          retryInFlight.current = false;
+        }
+      } }],
+    );
+  };
 
   // Dépôt à blanc : un seul compte rendu par tentative (le submit et form.submit() se suivent).
   // Le bouton du site soumet tous les formulaires de la page : l'envoi de la contribution et un
@@ -525,6 +543,8 @@ export function OfficialSubmissionScreen() {
   const startSubmission = (documentId: string) => {
     if (submissionAttempted.current) return;
     submissionAttempted.current = true;
+    submissionResolved.current = false;
+    retryGeneration.current += 1;
     submissionDocumentId.current = documentId;
     setSubmissionStatus('sending');
     setValidationMessage(undefined);
@@ -577,6 +597,8 @@ export function OfficialSubmissionScreen() {
     }
     if (message.type === 'success') {
       if (!submissionAttempted.current && !OFFICIAL_SUBMISSION_FIXTURE_ENABLED) return;
+      submissionResolved.current = true;
+      retryGeneration.current += 1;
       setSubmissionStatus('success');
       if (captureId && !OFFICIAL_SUBMISSION_FIXTURE_ENABLED) {
         const contributionId = officialContributionId(currentPageUrl.current, OFFICIAL_SUBMISSION_FIXTURE_ENABLED);

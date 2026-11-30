@@ -44,7 +44,7 @@ let renderer;
 const web = () => renderer.root.findByType('mock-webview');
 const text = () => renderer.root.findAllByType(Text).map(node => [].concat(node.props.children).join('')).join('\n');
 const message = (value) => web().props.onMessage({ nativeEvent: { data: JSON.stringify(value) } });
-beforeEach(() => { jest.useFakeTimers(); mockStored.current = undefined; mockPersist.mockClear(); mockInject.mockClear(); lifecycle.mockClear(); });
+beforeEach(() => { jest.useFakeTimers(); mockStored.current = undefined; mockPersist.mockReset().mockResolvedValue(undefined); mockInject.mockClear(); lifecycle.mockClear(); });
 afterEach(async () => { if (renderer) await act(async () => renderer.unmount()); jest.useRealTimers(); });
 async function mount() {
   await act(async () => { renderer = create(<OfficialSubmissionScreen />); });
@@ -212,5 +212,81 @@ it('affiche la vraie erreur fichiers avant tentative et la vérifie de nouveau a
     await act(async () => { message({ ...error, documentId: '1' }); });
     expect(text()).toContain(error.message);
     expect(text()).not.toContain('Contribution reçue');
+  } finally { alert.mockRestore(); }
+});
+
+it('un reçu reconnu pendant le dialogue annule la reprise avant toute écriture d’effacement', async () => {
+  const { Alert } = require('react-native');
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  try {
+    await mount();
+    const url = 'https://observatoire-photo.paris/elements/add';
+    await act(async () => { message({ type: 'submission-started', documentId: '0' }); });
+    await act(async () => { web().props.onHttpError({ nativeEvent: { url, statusCode: 500 } }); });
+    const retry = renderer.root.findAll(node => typeof node.props.onPress === 'function'
+      && node.findAllByType(Text).some(t => t.props.children === 'Recommencer après vérification'))[0];
+    await act(async () => { retry.props.onPress(); });
+    const confirm = alert.mock.calls[0][2].find(button => button.text === 'J’ai vérifié : recommencer').onPress;
+    await act(async () => { web().props.onNavigationStateChange({ url: 'https://observatoire-photo.paris/map#/fiche/element/receipt-dialog', loading: false }); });
+    await act(async () => { message({ type: 'success' }); });
+    await act(async () => { await confirm(); });
+    expect(text()).toContain('Contribution reçue');
+    expect(renderer.root.findAllByType('mock-webview')).toHaveLength(0);
+    expect(mockPersist).not.toHaveBeenCalledWith('capture-test', undefined);
+    expect(mockPersist).toHaveBeenLastCalledWith('capture-test', 'confirmed', 'receipt-dialog');
+  } finally { alert.mockRestore(); }
+});
+
+it('un reçu pendant une écriture lente garde son identifiant et annule la réouverture après l’await', async () => {
+  const { Alert } = require('react-native');
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  let release;
+  const slowWrite = new Promise(resolve => { release = resolve; });
+  let writes = Promise.resolve();
+  let stored;
+  mockPersist.mockImplementation((_id, status, receiptId) => {
+    const pending = writes.then(async () => {
+      if (status === undefined) await slowWrite;
+      stored = { status, receiptId };
+    });
+    writes = pending;
+    return pending;
+  });
+  try {
+    await mount();
+    const url = 'https://observatoire-photo.paris/elements/add';
+    await act(async () => { message({ type: 'submission-started', documentId: '0' }); });
+    await act(async () => { web().props.onHttpError({ nativeEvent: { url, statusCode: 500 } }); });
+    const retry = renderer.root.findAll(node => typeof node.props.onPress === 'function'
+      && node.findAllByType(Text).some(t => t.props.children === 'Recommencer après vérification'))[0];
+    await act(async () => { retry.props.onPress(); });
+    let retrying;
+    await act(async () => { retrying = alert.mock.calls[0][2].find(button => button.text === 'J’ai vérifié : recommencer').onPress(); });
+    await act(async () => { web().props.onNavigationStateChange({ url: 'https://observatoire-photo.paris/map#/fiche/element/receipt-slow', loading: false }); });
+    await act(async () => { message({ type: 'success' }); });
+    expect(text()).toContain('Contribution reçue');
+    await act(async () => { release(); await retrying; await writes; });
+    expect(text()).toContain('Contribution reçue');
+    expect(renderer.root.findAllByType('mock-webview')).toHaveLength(0);
+    expect(stored).toEqual({ status: 'confirmed', receiptId: 'receipt-slow' });
+  } finally { release(); alert.mockRestore(); }
+});
+
+it('un échec d’effacement laisse l’issue incertaine et le second POST bloqué', async () => {
+  const { Alert } = require('react-native');
+  const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+  try {
+    await mount();
+    const url = 'https://observatoire-photo.paris/elements/add';
+    await act(async () => { message({ type: 'submission-started', documentId: '0' }); });
+    await act(async () => { web().props.onHttpError({ nativeEvent: { url, statusCode: 500 } }); });
+    const retry = renderer.root.findAll(node => typeof node.props.onPress === 'function'
+      && node.findAllByType(Text).some(t => t.props.children === 'Recommencer après vérification'))[0];
+    await act(async () => { retry.props.onPress(); });
+    mockPersist.mockRejectedValueOnce(new Error('synthetic storage failure'));
+    await act(async () => { await alert.mock.calls[0][2].find(button => button.text === 'J’ai vérifié : recommencer').onPress(); });
+    expect(text()).toContain('Confirmation non reçue');
+    expect(text()).toContain('La tentative précédente n’a pas pu être mise à jour');
+    expect(web().props.onShouldStartLoadWithRequest({ url, navigationType: 'formsubmit' })).toBe(false);
   } finally { alert.mockRestore(); }
 });
