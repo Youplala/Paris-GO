@@ -6,7 +6,9 @@ Applies equally to Hermes, Codex/ChatGPT, and Claude. Follow the user's task sco
 
 Paris GO (formerly Reprise) is a free, independent Expo/React Native app for finding and rephotographing Paris viewpoints from 1970, comparing photographs, and preparing voluntary contributions to the Observatoire photo participatif. User-facing copy is French; use **Paris GO**.
 
-Keep legacy technical identifiers unless an explicit migration is requested: package/Expo slug/URL scheme `reprise`, native ID `fr.youplala.repriseparis`, repository `Youplala/reprise`, and public site `https://youplala.github.io/reprise/`.
+Keep legacy technical identifiers unless an explicit migration is requested: package/Expo slug/URL scheme `reprise`, native ID `fr.youplala.repriseparis`.
+
+The GitHub repository was renamed to `Youplala/Paris-GO` on 2026-11-30, so the public site is now `https://youplala.github.io/Paris-GO/`. GitHub does not redirect Pages after a rename: every `https://youplala.github.io/reprise/…` URL returns 404. Use the `Paris-GO` URLs everywhere (`src/constants/legal.ts`, `store.config.json`, store listings, docs). Git and raw URLs under `Youplala/reprise` still work only through GitHub's rename redirect — shipped apps fetch their snapshot from `raw.githubusercontent.com/Youplala/reprise/…` (`app.json` → `snapshotUrl`). **Never create a new repository named `Youplala/reprise`**: it would kill that redirect and break snapshot sync in installed apps.
 
 The current app uses bundled/cached public snapshots refreshed from GitHub, local captures, and a user-controlled official WebView form. It has no user-account backend and does not query the upstream Observatoire API at runtime. `docs/architecture-cible.md` describes a future design, not the implemented architecture.
 
@@ -18,9 +20,22 @@ The current app uses bundled/cached public snapshots refreshed from GitHub, loca
 - `assets/data/`: generated public snapshots/metadata; `scripts/`: ingestion, metadata import, image delivery and privacy guard.
 - `tests/*.test.mjs`: Node tests, including source-contract checks; `__tests__/`: Jest tests.
 - `app.json`, `app.config.js`, `eas.json`: app identity, native configuration and build profiles. Generated root `ios/` and `android/` directories are ignored.
-- `site/`: static GitHub Pages site; `docs/`: architecture, privacy, publication and App Review material. Review notes can be dated or inconsistent; verify the actual release build.
+- `site/`: static GitHub Pages site (see « Public site and Parisdle »); `docs/`: architecture, privacy, publication and App Review material. Review notes can be dated or inconsistent; verify the actual release build.
 - `store-screenshots/`: separate Next.js marketing editor with its own dependencies and saved composition; excluded from root TypeScript checks.
 - `.github/workflows/`: PR quality, daily snapshot refresh and Pages deployment.
+
+## Public site and Parisdle
+
+- `site/index.html` + `site/assets/site.{css,js}`: landing in four parts (hero before/after slider, mission with the live 250 m grid, the app told through iPhone screenshots, the game). Data: `site/assets/data/vitrine.json`.
+- `site/play/`: **Parisdle**, the daily geo-guessing game (a 1970 photo, a map of Paris, guess the exact spot; the reveal is the before/after slider). `/daily/` redirects to the daily game. Daily numbering starts at `EPOCH` in `site/play/daily.mjs` (currently 2026-11-24): set it to the public launch date when launching.
+- `scripts/build-game-data.mjs` generates `site/play/photos.json` and `vitrine.json` from the snapshot with a field allowlist; `pages.yml` reruns it on every deploy and after each daily snapshot. People are always credited « Prénom I. » through `formatContributorName` (`src/utils/community-stats.ts`), never with full names (`tests/site-game.test.mjs` enforces it).
+- Map: MapLibre GL JS vendored in `site/play/vendor/` (only third-party bundle excluded from lint) with OpenFreeMap tiles — no API key, no tracking. Fonts are system fonts (Avenir Next Condensed, New York) and the palette is the app's (`src/constants/theme.ts`); no Google Fonts or remote fonts on any page.
+- Design: keep Parisdle's own identity (1970 slide mount, « Plan de Paris » card, result stamps, « un bout d'aujourd'hui » hint, « Y aller » menu with Plans / Google Maps / Citymapper). It was inspired by TimeGuessr's flow, but never copy its UI.
+- Security: no `console.*` output and no debug globals in shipped site code; keep the browser console empty during a game. The game is fully client-side, so answers are in `photos.json` and cheating is possible. Planned, not done: a small server (Cloudflare Worker or the owner's VPS, with a domain to buy) that keeps the answers, proxies images and signs scores.
+- Landing screenshots (`site/assets/screenshots/app/*.jpg`) must come from the **iOS simulator** (Liquid Glass tab bar), not from a web export: `react-native-maps` and `@expo/ui` do not render on the web.
+- Partner: Cyrille Legras built a web version of the Observatoire (`https://paris-1970-2026.legras.me/`), still a mockup and not up to date. Link it with a button (never print the raw URL) and present it as a friendly, independent project.
+- Facts for copy: the Observatoire campaign was extended by six months beyond 30 November 2026 — never announce an end date. iOS and Android are both « bientôt » on the stores.
+- Backlog: anti-cheat server; « carnet de tampons » (one stamp per arrondissement found) for a later version.
 
 ## Verified commands and validation
 
