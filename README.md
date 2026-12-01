@@ -170,7 +170,7 @@ BHVP ni du CAUE.
 
 ## Publication
 
-Le [site public](https://youplala.github.io/reprise/) réunit la politique de confidentialité,
+Le [site public](https://youplala.github.io/Paris-GO/) réunit la politique de confidentialité,
 l’assistance, les conditions d’utilisation et les sources. Ces URLs sont utilisées par App Store
 Connect et Play Console.
 
